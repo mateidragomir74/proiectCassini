@@ -4,12 +4,17 @@
 
 Prints the score (0-100, percentile among the TRAIN comparison vessels), level words, the top
 contributing features, the basis (AIS days, events used, radar passes) or "date insuficiente".
-Uses the stored dataset when it covers the as-of window, otherwise asks GFW (needs the token).
+A vessel with no Black Sea event in the window gets no number: it is outside the training
+population ("în afara populației de antrenare").
+Uses the stored dataset when it covers the as-of window (fetch_start <= as-of - window and
+as-of <= fetch_end), otherwise asks GFW (needs the token). The default as-of is today, which is
+past every stored window, so pass ``--asof`` to stay offline. The output says which source.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Sequence
@@ -24,6 +29,12 @@ from .gfw import ATTRIBUTION
 
 DEFAULT_MODEL = Path(__file__).resolve().parents[2] / "runs" / "risk" / "model.json"
 INSUFFICIENT_RO = "date insuficiente"
+# A vessel with no Black Sea event in the window is outside the population the model was trained
+# on (every training row has >= 1 in-region event): no number, not even a marked one.
+OUT_OF_POPULATION_RO = ("în afara populației de antrenare: fără activitate în Marea Neagră în "
+                        "fereastră")
+OUT_OF_POPULATION_EN = ("outside the training population: no Black Sea activity in the window; "
+                        "no score is given")
 
 
 def score_vessel(mdl: M.RiskModel, identities, events, asof, *,
@@ -43,8 +54,8 @@ def score_vessel(mdl: M.RiskModel, identities, events, asof, *,
              "radar_passes": fr.radar_passes, "window_days": window_days,
              "asof": t.strftime("%Y-%m-%d")}
     if fr.n_events_in_region == 0:
-        return {"status": F.STATUS_NO_REGION, "label": INSUFFICIENT_RO, "score": None,
-                "reason": "no events in the Black Sea region in the window", "basis": basis}
+        return {"status": F.STATUS_NO_REGION, "label": OUT_OF_POPULATION_RO, "score": None,
+                "reason": OUT_OF_POPULATION_EN, "basis": basis}
     if fr.status != F.STATUS_OK:
         return {"status": fr.status, "label": INSUFFICIENT_RO, "score": None,
                 "reason": f"fewer than {min_ais_days:g} days of AIS in the window",
@@ -64,7 +75,18 @@ def _stored(dataset_dir: Path, imo: str) -> D.VesselRecord | None:
     return None
 
 
+def _utf8_stdout() -> None:
+    """The out-of-population label is Romanian (ț, ă): a Windows pipe defaults to cp1252."""
+    enc = (getattr(sys.stdout, "encoding", None) or "").lower().replace("-", "")
+    if enc != "utf8" and hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except (ValueError, OSError):
+            pass
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _utf8_stdout()
     ap = argparse.ArgumentParser(description="Score one vessel with the risk model.")
     ap.add_argument("--imo", required=True)
     ap.add_argument("--asof", default=None, help="YYYY-MM-DD (default: today)")
@@ -96,7 +118,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     lo = asof - timedelta(days=window)
     if rec and rec.fetch_start and rec.fetch_end and rec.fetch_start <= lo and asof <= rec.fetch_end:
         ids, evs = rec.identities, rec.events
+        source = "stored dataset"
     else:
+        source = "GFW API (live, cached in data/gfw/)"
         from .gfw import GFW, GFWError
         try:
             g = GFW()
@@ -107,7 +131,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"ERROR: {exc}")
             return 2
     res = score_vessel(mdl, ids, evs, asof)
-    print(f"IMO {imo}, as of {asof}")
+    print(f"IMO {imo}, as of {asof} (data: {source})")
     if res["score"] is None:
         print(f"Status: {res['label']} ({res['reason']})")
     else:

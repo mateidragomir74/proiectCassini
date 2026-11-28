@@ -54,6 +54,7 @@ Numerotare de la 27: 23–26 sunt rezervate întrebărilor nepublicate ale unui 
 33. **Ocean Jupiter:** IMO 7381556 a fost înlocuit cu 9308170 de 2025/1494, fără explicație. Cărei nave i-a aparținut 7381556?
 34. **Licența GFW:** datele sunt CC BY-NC 4.0, doar uz necomercial. Un produs comercial are nevoie de altă sursă de istoric AIS. Care?
 35. **Token-ul GFW pe server:** nu este setat pe serverul site-ului (nefăcut). Îl punem și acolo sau scorul rămâne doar pe calculatorul local?
+36. **⚠️ Termenii API GFW: model antrenat = „produs derivat”? (posibil blocaj)** Secțiunea 2.E din [Terms of Use](https://globalfishingwatch.org/our-apis/documentation/docs/license-rate-limits) interzice, în aceeași propoziție cu reverse-engineering-ul, „create any derivative products from the API”. Noi stocăm coeficienții unui model antrenat pe răspunsuri API și publicăm cifre agregate. Contextul pare codul API-ului, dar nu am interpretat noi clauza. Tot acolo, 1.C cere ca aplicația să nu fie destinată „primarily or materially” avantajului comercial; hackathonul are premii și pitch de afacere. Întrebăm mentorul sau scriem la GFW (prin contactul de pe pagina API; adresă neverificată de noi) înainte de pitch? ([10-scor-ai](10-scor-ai.md) §3)
 
 ## De citit (n-am putut)
 

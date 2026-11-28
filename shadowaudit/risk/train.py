@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Sequence
 
@@ -19,11 +19,15 @@ from . import dataset as D
 from . import evaluate as E
 from . import features as F
 from . import model as M
-from .gfw import ATTRIBUTION, REPO_ROOT
+from .gfw import ATTRIBUTION, REPO_ROOT, vessel_type
 
 DEFAULT_OUT = REPO_ROOT / "runs" / "risk"
 DEFAULT_SPLIT = date(2026, 1, 1)  # provisional: cohorts published in 2026 -> test
 N_PERM = 200  # label permutations for the significance check
+# Sensitivity check run next to the saved model by the CLI (not by ``run`` unless asked):
+# both classes restricted to these GFW types before the split. Never replaces the saved model.
+DEFAULT_SENSITIVITY_TYPES = ("OTHER_NON_FISHING",)
+VESSELS_FILE = "report_vessels.json"  # per-vessel rows; local only (runs/), never published
 
 MISSING_HELP = """No dataset found at {path}.
 What is missing, in order:
@@ -46,6 +50,92 @@ class Example:
 def cohort_cutoff(rec: D.VesselRecord, cohorts: dict) -> date:
     c = cohorts.get(rec.cohort)
     return date.fromisoformat(c) if c else rec.cutoff
+
+
+def gfw_type(rec: D.VesselRecord, cohorts: dict) -> str:
+    """GFW type of a stored vessel in the year of its cohort cutoff, by the same rule the dataset
+    filter used (``gfw.vessel_type``); ``NONE`` without identities (not-found stubs)."""
+    if not rec.identities:
+        return "NONE"
+    return vessel_type(rec.identities, cohort_cutoff(rec, cohorts).year) or "NONE"
+
+
+def filter_types(records: Sequence[D.VesselRecord], cohorts: dict,
+                 only_types: Sequence[str]) -> list[D.VesselRecord]:
+    """Records of BOTH classes whose GFW type is in ``only_types`` (case-insensitive)."""
+    keep = {t.upper() for t in only_types}
+    return [r for r in records if gfw_type(r, cohorts) in keep]
+
+
+def type_crosstab(examples: Sequence["Example"], cohorts: dict) -> dict:
+    """Class x GFW type counts of the scored rows, separately for train and test."""
+    out = {}
+    for side in ("train", "test"):
+        t: dict = {"positive": {}, "control": {}}
+        for e in examples:
+            if e.side == side:
+                k = gfw_type(e.rec, cohorts)
+                t[e.rec.role][k] = t[e.rec.role].get(k, 0) + 1
+        out[side] = {r: dict(sorted(v.items())) for r, v in t.items()}
+    return out
+
+
+def score_dynamics(mdl: M.RiskModel, test: Sequence["Example"], feat, names: Sequence[str],
+                   threshold: float, weeks: int, cohorts: dict | None = None) -> dict:
+    """For the test vessels above ``threshold`` at their cutoff: how much the score moves between
+    ``weeks`` before the cutoff and the cutoff, whether the identity inputs changed, and the share
+    of the decision value above a train-average vessel (sum of coef x z; z = 0 is the train mean)
+    that comes from the identity inputs. Aggregates only."""
+    ident = [n for n in F.IDENTITY_FEATURES if n in names]
+    out = {"threshold_score": threshold, "weeks": weeks, "identity_inputs": ident,
+           "share_definition": "sum of coef*z over the identity inputs / sum of coef*z over all "
+                               "inputs, at the cutoff; only vessels with a positive total"}
+    for role, cls in (("positive", "positives"), ("control", "controls")):
+        rows = []
+        for e in test:
+            if e.rec.role != role:
+                continue
+            x0 = F.vector(e.fr, names)
+            s0 = float(mdl.score(np.asarray([x0]))[0])
+            if s0 < threshold:
+                continue
+            fr_w = feat(e.rec, F.as_instant(e.rec.cutoff) - timedelta(weeks=weeks))
+            ok_w = E.eligibility(fr_w) == F.STATUS_OK
+            sw = float(mdl.score(np.asarray([F.vector(fr_w, names)]))[0]) if ok_w else None
+            c = mdl.contributions(x0)
+            rows.append({"s0": s0, "sw": sw, "tot": sum(c.values()),
+                         "type": gfw_type(e.rec, cohorts or {}),
+                         "id_sum": sum(c[n] for n in ident),
+                         "id_same": all(fr_w.inputs[n] == e.fr.inputs[n]
+                                        for n in F.IDENTITY_FEATURES)})
+        ch = [abs(r["s0"] - r["sw"]) for r in rows if r["sw"] is not None]
+        sh = [r["id_sum"] / r["tot"] for r in rows if r["tot"] > 0]
+        out[cls] = {
+            "n_flagged_at_cutoff": len(rows),
+            "n_scoreable_at_weeks": len(ch),
+            "abs_score_change_median": float(np.median(ch)) if ch else None,
+            "abs_score_change_max": float(np.max(ch)) if ch else None,
+            "n_identity_inputs_unchanged": sum(1 for r in rows if r["id_same"]),
+            "n_with_positive_total": len(sh),
+            "identity_share_median": float(np.median(sh)) if sh else None,
+            "identity_share_min": float(np.min(sh)) if sh else None,
+            "identity_share_max": float(np.max(sh)) if sh else None,
+            "flagged_by_type": {t: sum(1 for r in rows if r["type"] == t)
+                                for t in sorted({r["type"] for r in rows})},
+        }
+    return out
+
+
+def split_vessel_rows(report: dict) -> dict:
+    """Move every per-vessel row (IMO lists, per-vessel early-warning series) out of ``report``
+    into a separate dict. The report keeps counts only, so it can be published."""
+    vessels = {"insufficient_data": report.pop("insufficient_data", []),
+               "no_future_scan_examples": (report.get("no_future_scan") or {}).pop("examples", [])}
+    report["insufficient_data_count"] = len(vessels["insufficient_data"])
+    for which, ew in (report.get("early_warning") or {}).items():
+        vessels[f"early_warning_{which}"] = {"positives": ew.pop("vessels", []),
+                                             "controls": ew.pop("controls", [])}
+    return vessels
 
 
 def prepare(records: Sequence[D.VesselRecord], cohorts: dict, *, window_days: int,
@@ -253,13 +343,19 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
         ks: Sequence[int] = E.DEFAULT_KS, seed: int = 0, n_boot: int = E.N_BOOT,
         offsets_weeks: Sequence[int] = E.DEFAULT_OFFSETS_WEEKS,
         feature_set: str = F.DEFAULT_FEATURE_SET, exclude: Sequence[str] = (),
-        compare_sets: bool = True, n_perm: int = N_PERM) -> tuple[int, dict]:
+        compare_sets: bool = True, n_perm: int = N_PERM, only_types: Sequence[str] = (),
+        sensitivity_types: Sequence[str] = ()) -> tuple[int, dict]:
     """Returns (exit code, report). Raises DatasetMissing if there is no dataset. The model of
     ``feature_set`` minus ``exclude`` is saved; every named set is also fitted for the
-    comparison table (``compare_sets``)."""
+    comparison table (``compare_sets``). ``only_types`` restricts BOTH classes to these GFW
+    types before the split (default: off). ``sensitivity_types`` additionally fits a separate
+    run restricted to those types into ``out_dir/sens_<abbrev>/`` and summarises it in the
+    report; the saved model of ``out_dir`` is not affected."""
     candidate = F.feature_names(feature_set, exclude)
     manifest, records = D.load_dataset(dataset_dir)
     cohorts = manifest.get("cohorts", {})
+    if only_types:
+        records = filter_types(records, cohorts, only_types)
     examples, funnel = prepare(records, cohorts, window_days=window_days,
                                min_ais_days=min_ais_days, split_date=split_date)
     train = [e for e in examples if e.side == "train"]
@@ -277,6 +373,8 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
         "insufficient_data": sorted(e.rec.imo for e in examples
                                     if e.status == F.STATUS_INSUFFICIENT),
         "cohorts": cohorts,
+        "only_types": [t.upper() for t in only_types],
+        "type_crosstab": type_crosstab(examples, cohorts),
         "feature_set": feature_set,
         "features_excluded": list(exclude),
         "features_used": names,
@@ -371,6 +469,9 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
     report["summary_sentence"] = summary_sentence(
         main_res["early_warning"], lb, next(iter(test_years)) if len(test_years) == 1 else None)
     report["class_stats_train"] = class_stats(train)
+    report["score_dynamics_test"] = score_dynamics(mdl, test, feat, names, threshold,
+                                                   max(offsets_weeks) if offsets_weeks else 0,
+                                                   cohorts)
     report["permutation_test"] = permutation_test(
         Xtr, ytr, [e.rec.cohort for e in train], Xte, yte, names, btr, C=C, seed=seed,
         n_perm=n_perm, real_ap=main_res["test"]["pr_auc"])
@@ -411,11 +512,48 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
 
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if sensitivity_types and not only_types:
+        sub = out / ("sens_" + "+".join("".join(w[0] for w in t.lower().split("_"))
+                                        for t in sensitivity_types))
+        _, srep = run(dataset_dir, sub, window_days=window_days, split_date=split_date,
+                      min_ais_days=min_ais_days, C=C, threshold=threshold, ks=ks, seed=seed,
+                      n_boot=n_boot, offsets_weeks=offsets_weeks, feature_set=feature_set,
+                      exclude=exclude, compare_sets=False, n_perm=n_perm,
+                      only_types=sensitivity_types)
+        report["sensitivity"] = [sensitivity_summary(srep, sub)]
     mdl.meta["funnel"] = funnel
+    if only_types:
+        mdl.meta["only_types"] = [t.upper() for t in only_types]
     mdl.save(out / "model.json")
+    vessels = split_vessel_rows(report)
+    (out / VESSELS_FILE).write_text(json.dumps(vessels, indent=1, default=str), encoding="utf-8")
     (out / "report.json").write_text(json.dumps(report, indent=1, default=str), encoding="utf-8")
     (out / "report.md").write_text(render_md(report), encoding="utf-8")
     return (3 if warnings else 0), report
+
+
+def sensitivity_summary(r: dict, out_dir: Path) -> dict:
+    """Headline numbers of a restricted run, for the main report."""
+    if r.get("error"):
+        return {"only_types": r.get("only_types"), "out_dir": Path(out_dir).name,
+                "error": r["error"]}
+    m = r["metrics"]["test"]["model"]
+    thr = f"{float(r['params']['threshold_score']):g}"
+    t = r["early_warning"]["model"]["by_threshold"][thr]
+    pt = r.get("permutation_test") or {}
+    tr = r["metrics"]["train_reference"]["model"]
+    return {"only_types": r["only_types"], "out_dir": Path(out_dir).name,
+            "n_train": tr["n"], "n_train_positive": tr["n_positive"],
+            "n_test": m["n"], "n_test_positive": m["n_positive"], "prevalence": m["prevalence"],
+            "pr_auc": m["pr_auc"], "pr_auc_ci95": m.get("pr_auc_ci95"),
+            "baseline_pr_auc": r["metrics"]["test"]["baseline"]["pr_auc"],
+            "threshold_score": float(thr),
+            "positives_above_at_cutoff": t["positives"]["n_above_at_cutoff"],
+            "controls_above_at_cutoff": t["controls"]["n_above_at_cutoff"],
+            "n_test_controls": t["controls"]["n"],
+            "permutation_p": pt.get("p_value"), "n_perm": pt.get("n_perm"),
+            "features_used": r.get("features_used"),
+            "type_crosstab": r.get("type_crosstab")}
 
 
 def _f(v, nd=3):
@@ -451,6 +589,16 @@ def render_md(r: dict) -> str:
     if r.get("summary_sentence"):
         L += ["## Summary (generated from the numbers below; saved model, main threshold)", "",
               r["summary_sentence"], ""]
+        ew0 = (r.get("early_warning") or {}).get("model")
+        if ew0 and ew0.get("by_threshold"):
+            t0 = ew0["by_threshold"][f"{float(ew0['threshold_score']):g}"]
+            top0 = max(ew0["offsets_weeks"]) if ew0["offsets_weeks"] else None
+            L += [f"Caveat on the weeks: the flagged comparison vessels have a sustained median "
+                  f"lead of {_wk(t0['controls']['sustained_weeks']['median'], top0)} weeks too, "
+                  "the score changes slowly (identity inputs are lifetime counts; see 'Score "
+                  f"dynamics'), and the lead is capped at {top0} weeks by the evaluation. Quote "
+                  "the counts (positives vs comparison vessels above the threshold), not the "
+                  "weeks.", ""]
     L += ["## Funnel", "", "| stage | positives | controls |", "|---|---|---|"]
     dp = r.get("funnel_dataset_positives") or {}
     for k in ("listed", "valid_imo", "found_in_gfw", "type_allowed"):
@@ -458,9 +606,30 @@ def render_md(r: dict) -> str:
             L.append(f"| list: {k} | {dp[k]} | |")
     fp, fc = r["funnel"]["positive"], r["funnel"]["control"]
     for k in fp:
-        L.append(f"| {k} | {fp[k]} | {fc[k]} |")
-    L += ["", f"Insufficient data (\"date insuficiente\", excluded, not scored): "
-          f"{len(r['insufficient_data'])}", ""]
+        lab = "stored (files, incl. not-found stubs)" if k == "stored" else k
+        L.append(f"| {lab} | {fp[k]} | {fc[k]} |")
+    L += ["", "'list: type_allowed' counts listed vessels found in GFW with an allowed type; "
+          "'stored' counts every vessel file, including listed vessels not found in GFW "
+          "(not_found stubs, no type), so stored = type_allowed + not found.", "",
+          f"Insufficient data (\"date insuficiente\", excluded, not scored): "
+          f"{r.get('insufficient_data_count', len(r.get('insufficient_data') or []))}. "
+          "Limit: ais_days is an upper bound (union of identity transmission ranges), so this "
+          "gate almost never fires.", ""]
+    if r.get("only_types"):
+        L += [f"**Restricted run: both classes filtered to GFW type(s) "
+              f"{', '.join(r['only_types'])} before the split; score 90 is recalibrated on the "
+              "train controls of this run.**", ""]
+    ct = r.get("type_crosstab")
+    if ct:
+        kinds = sorted({k for sd_ in ct.values() for c in sd_.values() for k in c})
+        L += ["## Class x GFW vessel type (scored rows; type in the cutoff year)", "",
+              "| side | class | " + " | ".join(kinds) + " |",
+              "|---|---|" + "---|" * len(kinds)]
+        for side, sd_ in ct.items():
+            for cls, c in sd_.items():
+                L.append(f"| {side} | {cls} | " + " | ".join(str(c.get(k, 0)) for k in kinds)
+                         + " |")
+        L.append("")
     if r.get("test_listed_breakdown"):
         L += [f"Test packages, listed vessels: {json.dumps(r['test_listed_breakdown'])}", ""]
     L += ["## Cohorts (package: cutoff = first publication date)", "",
@@ -572,6 +741,60 @@ def render_md(r: dict) -> str:
                      f"positives={v['model']['n_positive']}, "
                      f"prevalence {_f(v['model']['prevalence'])}")
         L.append("")
+    for s in r.get("sensitivity") or []:
+        L += [f"## Sensitivity: only GFW type {', '.join(s['only_types'] or [])} (both classes, "
+              "filtered before the split; not the saved model)", ""]
+        if s.get("error"):
+            L += [f"ERROR: {s['error']}", ""]
+            continue
+        ci = s.get("pr_auc_ci95") or {}
+        mt = r["metrics"]["test"]["model"]
+        tr = r["metrics"]["train_reference"]["model"]
+        tm = r["early_warning"]["model"]["by_threshold"][
+            f"{float(r['params']['threshold_score']):g}"]
+        L += ["| run | train n (positives) | test n | test positives | prevalence | "
+              "test PR-AUC (95% CI) | baseline PR-AUC | pos above 90 at cutoff | "
+              "ctl above 90 at cutoff | permutation p |",
+              "|---|---|---|---|---|---|---|---|---|---|",
+              f"| saved model (all allowed types) | {tr['n']} ({tr['n_positive']}) | {mt['n']} | "
+              f"{mt['n_positive']} | {_f(mt['prevalence'])} | {_ci(mt)} | "
+              f"{_f(r['metrics']['test']['baseline']['pr_auc'])} | "
+              f"{tm['positives']['n_above_at_cutoff']}/{tm['positives']['n']} | "
+              f"{tm['controls']['n_above_at_cutoff']}/{tm['controls']['n']} | "
+              f"{_f((r.get('permutation_test') or {}).get('p_value'), 4)} |",
+              f"| only {', '.join(s['only_types'])} ({s['out_dir']}/) | {s['n_train']} "
+              f"({s['n_train_positive']}) | {s['n_test']} | {s['n_test_positive']} | "
+              f"{_f(s['prevalence'])} | {_f(s['pr_auc'])} ({_f(ci.get('low'))}-"
+              f"{_f(ci.get('high'))}) | {_f(s['baseline_pr_auc'])} | "
+              f"{s['positives_above_at_cutoff']}/{s['n_test_positive']} | "
+              f"{s['controls_above_at_cutoff']}/{s['n_test_controls']} | "
+              f"{_f(s['permutation_p'], 4)} |",
+              "", "Same feature set, C, window, split and threshold rule; the restricted run's "
+              "score is calibrated on its own train controls. Judge its PR-AUC against its own "
+              "prevalence.", ""]
+    sd = r.get("score_dynamics_test")
+    if sd:
+        L += [f"## Score dynamics of the flagged test vessels (saved model, threshold "
+              f"{sd['threshold_score']:g})", "",
+              "n_identities, n_flags and n_names are lifetime counts up to the as-of date "
+              "(identities first seen on or before it), not 180-day window counts.", "",
+              f"| class | flagged at cutoff | scoreable {sd['weeks']} w before | median abs score "
+              f"change ({sd['weeks']} w before -> cutoff) | max | identity inputs unchanged "
+              f"({sd['weeks']} w before vs cutoff) | "
+              "identity share of above-average decision: median (min-max), n | flagged by GFW "
+              "type |",
+              "|---|---|---|---|---|---|---|---|"]
+        for cls in ("positives", "controls"):
+            d = sd[cls]
+            L.append(f"| {cls} | {d['n_flagged_at_cutoff']} | {d['n_scoreable_at_weeks']} | "
+                     f"{_f(d['abs_score_change_median'], 1)} | {_f(d['abs_score_change_max'], 1)}"
+                     f" | {d['n_identity_inputs_unchanged']}/{d['n_flagged_at_cutoff']} | "
+                     f"{_f(d['identity_share_median'], 2)} ({_f(d['identity_share_min'], 2)}-"
+                     f"{_f(d['identity_share_max'], 2)}), n={d['n_with_positive_total']} | "
+                     + ", ".join(f"{k} {v}" for k, v in d.get("flagged_by_type", {}).items())
+                     + " |")
+        L += ["", f"Share = {sd['share_definition']}. The lead in weeks is capped at "
+              f"{sd['weeks']} by the evaluation design.", ""]
     pt = r.get("permutation_test")
     if pt:
         L += ["## Permutation test (saved model)", "",
@@ -623,7 +846,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--exclude-features", default="",
                     help="comma-separated model inputs to leave out of the saved model")
     ap.add_argument("--n-perm", type=int, default=N_PERM)
+    ap.add_argument("--only-types", default="",
+                    help="comma-separated GFW types: keep only vessels of these types, both "
+                         "classes, before the split (default: off)")
+    ap.add_argument("--sensitivity-types", default=",".join(DEFAULT_SENSITIVITY_TYPES),
+                    help="comma-separated GFW types for the sensitivity run written to "
+                         "<out-dir>/sens_<abbrev>/ and summarised in the report; '' = none. "
+                         "Ignored with --only-types.")
     a = ap.parse_args(argv)
+    only = tuple(x.strip().upper() for x in a.only_types.split(",") if x.strip())
+    sens = tuple(x.strip().upper() for x in a.sensitivity_types.split(",") if x.strip())
     excl = tuple(x.strip() for x in a.exclude_features.split(",") if x.strip())
     try:
         F.feature_names(a.feature_set, excl)
@@ -634,7 +866,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         code, rep = run(a.dataset_dir, a.out_dir, window_days=a.window,
                         split_date=date.fromisoformat(a.split_date), min_ais_days=a.min_ais_days,
                         C=a.C, threshold=a.threshold, seed=a.seed, feature_set=a.feature_set,
-                        exclude=excl, n_perm=a.n_perm)
+                        exclude=excl, n_perm=a.n_perm, only_types=only,
+                        sensitivity_types=() if only else sens)
     except D.DatasetMissing:
         from .gfw import TOKEN_URL
         print(MISSING_HELP.format(path=a.dataset_dir, url=TOKEN_URL))
@@ -656,6 +889,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  set {s:17s} test PR-AUC={_ci(c['test'])}")
     if rep.get("permutation_test"):
         print(f"permutation p = {rep['permutation_test']['p_value']:.4f}")
+    for s in rep.get("sensitivity") or []:
+        if s.get("error"):
+            print(f"sensitivity only {s['only_types']}: {s['error']}")
+        else:
+            print(f"sensitivity only {','.join(s['only_types'])}: test n={s['n_test']} "
+                  f"pos={s['n_test_positive']} prevalence={_f(s['prevalence'])} "
+                  f"PR-AUC={_f(s['pr_auc'])} p={_f(s['permutation_p'], 4)} -> {s['out_dir']}/")
     print(rep.get("summary_sentence", ""))
     if rep["leak_warnings"]:
         print("!!! POSSIBLE LEAKAGE, STOP AND INSPECT !!!")

@@ -2,7 +2,7 @@
 
 Cod: `shadowaudit/risk/` (`sanctions.py`, `gfw.py`, `dataset.py`, `features.py`, `model.py`, `evaluate.py`, `train.py`, `score.py`, `probe.py`). Teste: `tests/test_sanctions.py`, `test_gfw.py`, `test_risk_features.py`, `test_risk_model.py`, `test_risk_dataset.py`, `test_risk_train.py`, `test_risk_eval_honesty.py`, `test_risk_synth.py` (date sintetice, fără rețea).
 
-Starea: lista UE la **2026-07-24** (verificată 2026-11-28). Toate măsurătorile de mai jos sunt din rularea reală din **2026-11-28** (`runs/risk/report.md`, `runs/risk/report.json`), dacă nu scrie altă dată. Mărcile ✅ 🧮 ⚠️ ❓ sunt cele din `AGENTS.md` §4.
+Starea: lista UE la **2026-07-24** (verificată 2026-11-28). Toate măsurătorile de mai jos sunt din rularea reală din **2026-11-28**, dacă nu scrie altă dată. Sursa lor este raportul de antrenare, copiat în git ca [`data/10-raport-antrenare.md`](data/10-raport-antrenare.md) (și [`.json`](data/10-raport-antrenare.json)); originalul `runs/risk/report.md` nu este în git. Raportul are doar cifre agregate: nici un IMO, nume sau scor per navă (rândurile per navă stau în `runs/risk/report_vessels.json`, local). Mărcile ✅ 🧮 ⚠️ ❓ sunt cele din `AGENTS.md` §4.
 
 ## 1. Pe scurt
 
@@ -13,7 +13,8 @@ Starea: lista UE la **2026-07-24** (verificată 2026-11-28). Toate măsurătoril
 - ⚠️ Semnalul vine în mare parte din schimbări de identitate (pavilioane, nume) și din ponderea vizitelor în porturi rusești. Modelul cu doar cele 3 trăsături de identitate are PR-AUC 0,298 (n = 144).
 - ⚠️ Limite: set de test mic, intervale largi, doar 25 din 85 de nave listate în 2026 au activitate în Marea Neagră în GFW, comparațiile sunt alese de noi, iar „nesancționat” nu înseamnă „curat”. Este un rezultat de prototip.
 - ⚠️ Nu înlocuiește ponderile scrise de mână din `shadowaudit/events.py`; este un modul separat, experimental. Semnalele radar nu sunt în el.
-- ⚠️ Datele GFW sunt CC BY-NC 4.0, doar uz necomercial.
+- 🧮 Tipul navei nu explică rezultatul: cu ambele clase restrânse la tipul GFW `OTHER_NON_FISHING`, PR-AUC pe test este 0,747 (IÎ 95 % 0,557–0,891) față de o pondere de 0,339 (n = 56, 19 pozitive), p = 0,0050 (secțiunea 7, rulare de sensibilitate, nu modelul salvat).
+- ⚠️ Datele GFW sunt CC BY-NC 4.0, doar uz necomercial. ⚠️ Termenii API GFW interzic „derivative products from the API”; nu știm dacă un model antrenat intră aici (secțiunea 3, întrebarea 36).
 
 ## 2. Date: lista de sancțiuni UE (`risk/sanctions.py`, `data/sanctions/eu_vessels.csv`)
 
@@ -117,6 +118,19 @@ Cod: `shadowaudit/risk/gfw.py`, teste: `tests/test_gfw.py` (fără rețea). Chei
 - ✅ Limite: 50.000 de cereri pe zi și 1.500.000 pe lună; peste limită răspunsul este HTTP 429 (aceeași pagină). Clientul reîncearcă la 429 și 5xx, maximum 5 încercări (`MAX_TRIES`), și numără cererile (`requests_made`). Acceptă 200 și 201.
 - ⚠️ Un produs comercial nu poate folosi aceste date; ar avea nevoie de altă sursă de istoric AIS (întrebare pentru mentor).
 
+### Termenii de utilizare ai API-ului (citiți pe 2026-11-28)
+
+Termenii API stau pe aceeași pagină [License & rate limits](https://globalfishingwatch.org/our-apis/documentation/docs/license-rate-limits), secțiunile 1–8 („Terms of Use”), fără dată de actualizare (secțiunea 8.A: modificările se aplică de la publicare). Pagina [Our APIs](https://globalfishingwatch.org/our-apis/) trimite la ei („terms of use and attribute”). Site-ul are și [Terms of Use](https://globalfishingwatch.org/terms-of-use/) generali („Last Modified: May 21, 2021”). Textul de mai jos e verificat pe HTML-ul brut al paginilor (descărcat 2026-11-28); pagina de token-uri (cere cont) nu am citit-o. Pe ce ne privește:
+
+- ✅ **Necomercial** (1.C): serviciile sunt doar pentru uz necomercial, după CC BY-NC 4.0; aplicația nu trebuie să fie destinată „primarily or materially” avantajului comercial sau plății.
+- ⚠️ Un prototip de hackathon e necomercial, dar hackathonul CASSINI are premii și ideea e prezentată ca afacere. Nu am decis noi dacă asta e „directed towards commercial advantage”. Întrebarea 36.
+- ✅ **Atribuire** (3.A): pe un site, grafic sau vizualizare, textul „Powered by Global Fishing Watch.” cu link, sau o mențiune lungă (an, set de date, versiune, interval, data accesului); 3.B cere ca partenerii și utilizatorii din aval să o păstreze. Avem `ATTRIBUTION` pe fiecare raport și ieșire.
+- ⚠️ **Redistribuire**: termenii API nu au o regulă generală (căutare în text: nici „redistribute”, nici „resell”); 4.B–4.C spun că fiecare set de date are propria licență, care trebuie respectată (aici CC BY-NC 4.0). Token-ul nu se dă altora și nu se pune într-o interfață publică (2.G).
+- ⚠️ **Produse derivate** (2.E): aceeași propoziție interzice reverse-engineering-ul, încercarea de a afla sau modifica codul sursă al API-ului „or create any derivative products from the API”. Contextul e codul API-ului, dar textul nu spune clar că e doar atât. **Un model antrenat pe răspunsuri API, cu coeficienții salvați, poate fi citit ca „produs derivat”. Nu am interpretat noi clauza; este un posibil blocaj.** Întrebarea 36.
+- ❓ **Antrenarea modelelor / învățare automată**: nici termenii API, nici cei ai site-ului nu le pomenesc (căutare în textul termenilor API: 0 apariții pentru „machine”, „model”, „train”).
+- ✅ **Cache**: pagina recomandă la limite „Store frequently accessed data locally” (secțiunea despre limite). ⚠️ Nu am găsit altă regulă despre stocare (0 apariții pentru „cache”). Noi păstrăm răspunsurile în `data/gfw/` (gitignored, nepublicate).
+- ✅ Termenii site-ului permit, pentru materialele CC BY-NC, să fie modificate și refolosite („remix, tweak, and build upon”) necomercial, cu atribuire, și interzic extragerea prin scraping de pe site (noi folosim API-ul, nu site-ul).
+
 ### Ce apelează clientul
 
 - 🧮 `GET /v3/vessels/search` (dataset `public-global-vessel-identity:latest`, `where=imo="..."`): toate identitățile raportate de navă. Forma `where` funcționează: GFW o traduce în `selfReportedInfo.imo='…' OR registryInfo.imo='…'` (răspuns real, 2026-11-28). O identitate fără IMO raportat prin AIS primește IMO-ul din registru, dacă registrul are unul singur (`parse_identities`).
@@ -134,7 +148,8 @@ Cod: `shadowaudit/risk/gfw.py`, teste: `tests/test_gfw.py` (fără rețea). Chei
 - ⚠️ Tanker-tanker nu apare în listă, iar măsurătoarea de mai jos a dat 0 întâlniri pentru 29 de nave. Este un indiciu, nu o dovadă, că transferurile ship-to-ship între petroliere lipsesc din setul de întâlniri GFW.
 - ✅ Tipurile de navă documentate: carrier, seismic_vessel, passenger, other, support, bunker, gear, cargo, fishing, other_non_fishing, insufficient_data. Nu există valoarea „tanker”.
 - 🧮 Petrolierele listate primesc tipul `OTHER_NON_FISHING` (vezi măsurătoarea). Câmpul separat `geartype` (`geartypes` în identitate) poate fi `TANKER` (văzut pe 2026-11-28); nu îl folosim încă.
-- ❓ Documentația nu dă o dată de început pentru istoricul de evenimente.
+- 🧮 Documentația nu dă o dată de început pentru istoricul de evenimente; am măsurat-o noi. **Istoricul există cel puțin din ianuarie 2012** (măsurat 2026-11-28, 3 nave listate, 14 id-uri GFW, `GFW.events` de la 2012-01-01, 4 cereri). Cea mai veche vizită în port: 2012-01-05, 2012-01-06 și 2012-01-28 (70–74 de vizite pe navă în 2012–2013). Cea mai veche staționare: 2012-03-02, 2012-03-03 și 2012-05-08. Goluri AIS: 0 în 2012–2013 la toate trei; în 2014–2020, un singur gol, la o singură navă, pe 2017-12-03.
+- 🧮 Nici o identitate nu începe înainte de 2012: din cele 682 de nave listate găsite și stocate, 205 au prima identitate chiar pe 2012-01-01, alte 399 tot în 2012, 9 în 2013, restul 2014–2024. ⚠️ Faptul că nimic nu începe înainte de 2012 sugerează că 2012 e începutul datelor GFW, nu al navelor; nu avem o sursă GFW care să o spună.
 
 ### Ce au arătat apelurile reale (2026-11-28)
 
@@ -165,6 +180,7 @@ Cod: `shadowaudit/risk/gfw.py`, teste: `tests/test_gfw.py` (fără rețea). Chei
 - 🧮 Câte: `controls_per_positive` comparații pentru fiecare pozitiv care are eveniment în regiune în cohorta lui, eșantionate cu `seed = 0` (`random.Random(f"{seed}:{pachet}")`). Valoarea implicită din cod este 3 (`DEFAULT_CONTROLS_PER_POSITIVE`); **rularea din 2026-11-28 a folosit 5** (`--controls-per-positive 5`), deci 225 × 5 = 1.125 de comparații.
 - 🧮 Comparațiile trec prin același drum ca pozitivele: `search_imo` (toate identitățile), apoi evenimentele tuturor identităților. Altfel numărul de identități ar separa clasele artificial.
 - 🧮 Tipurile permise: regula de 90 % din `measure_types` dă doar `OTHER_NON_FISHING` (secțiunea 3); rularea a folosit `--allowed-types OTHER_NON_FISHING,CARGO`, deci **CARGO este inclus** (62 de nave listate de acest tip la data limită). Același filtru se aplică pozitivelor, ca să nu poată învăța modelul tipul navei. ❓ CARGO în sau în afara setului: de discutat cu mentorul.
+- ⚠️ Filtrul comun nu egalizează proporțiile. Pe rândurile notate (raport, 2026-11-28), tip GFW în anul datei limite: antrenare, pozitive 177 `OTHER_NON_FISHING` și 23 `CARGO`, comparații 275 și 685; test, pozitive 19 și 6, comparații 37 și 82. Deci 88,5 % dintre pozitivele de antrenare sunt `OTHER_NON_FISHING`, iar 71,4 % dintre comparații sunt `CARGO`. Modelul ar putea învăța în parte tipul navei. Verificarea este în secțiunea 7 (sensibilitate).
 - 🧮 Rezultatul, comparații (raport, 2026-11-28): 132.690 de rânduri din rapoartele 4Wings → 32.370 cu IMO → 32.370 cu IMO valid → 30.990 niciodată listate → 28.217 nefolosite de o cohortă anterioară → 27.080 cu tip permis → 1.125 încercate și stocate → 1.079 cu eveniment în regiune.
 
 ### Problema pozitiv-neetichetat
@@ -186,11 +202,13 @@ Toate se calculează în fereastra dinaintea datei limită (`features.build`, `D
 - 🧮 În regiune (dreptunghiul de mai jos): `n_gaps`, `gap_hours` (suma), `n_gaps_intentional` (`Event.intentional` adevărat), `max_gap_hours`, `n_loitering`, `loitering_hours`, `n_encounters`, `n_port_visits`, `n_port_visits_ru` (pavilionul portului `RUS`), `share_port_visits_ru`.
 - 🧮 În lume, aceleași nave, aceeași fereastră: `n_gaps_world`, `gap_hours_world`, `n_loitering_world`, `loitering_hours_world`, `n_port_visits_world`, `n_port_visits_ru_world` (porturi cu pavilion rusesc oriunde).
 - 🧮 Identitate (până la data limită): `n_identities`, `n_flags`, `n_names`. Baze: `ais_days`, `event_days`.
+- 🧮 **Cele trei numere de identitate sunt cumulate pe toată viața navei**, nu numărate în fereastra de 180 de zile: `features.build` numără toate identitățile cu `first_seen <= data de referință` (id-uri GFW distincte, pavilioane distincte, nume distincte), oricât de vechi. Deci se schimbă doar când apare o identitate nouă și nu scad niciodată. Efectul asupra avansului este în secțiunea 7.
 - 🧮 Modelul primește rate la 30 de zile de AIS (`gaps_per30` etc., `RATE_DAYS = 30.0`), plus `max_gap_hours`, `share_port_visits_ru` și numerele de identități (lista `MODEL_FEATURES`, 17 nume). `ais_days` nu intră în model; este baza și normalizatorul. Explicația folosește valorile brute.
 - ❓ Regiunea: `REGION_BBOX = (27.0, 40.9, 42.0, 47.4)` (lon 27,0–42,0 E, lat 40,9–47,4 N; Marea Neagră cu Marea Azov), la fel pentru pozitive și comparații (`features.in_region`). Alegere provizorie. Dreptunghiul prinde și puțin uscat și gura Bosforului.
 - 🧮 O navă intră în set numai dacă are cel puțin un eveniment în regiune în fereastră (pozitive și comparații). Altfel modelul ar învăța geografia, nu comportamentul. ⚠️ Comparațiile sunt găsite prin prezența AIS în dreptunghi, nu printr-un eveniment: 1.079 din 1.125 au eveniment în regiune.
 - 🧮 De ce și trăsături „în lume”: GFW marchează un gol AIS numai dacă durează cel puțin 12 ore și începe la cel puțin 50 de mile marine de țărm. În dreptunghi nu a apărut niciun gol: în rândurile de antrenare (200 de pozitive, 960 de comparații) `n_gaps` are mediana și media 0,00, iar cele patru coloane de goluri în regiune au fost scoase la potrivire (varianță zero). Mai devreme: 0 la 19 nave din sondaj și 0 la 37 de nave din pachetul 14.
 - ⚠️ Intervalul de transmisie al unei identități (`transmissionDateFrom`…`To`) nu înseamnă AIS continuu. Golurile din interior nu scad `ais_days`, deci valoarea este o limită de sus (`features.ais_days`: reuniunea intervalelor identităților, intersectată cu fereastra și tăiată la data limită). Pragul de 30 de zile va respinge rar o navă; în raport, 0 din 225 de pozitive și 0 din 1.079 de comparații au fost excluse ca „date insuficiente”.
+- ⚠️ **Limită: poarta „date insuficiente” nu s-a declanșat niciodată** (0 din 1.304 nave cu eveniment în regiune, 2026-11-28), pentru că `ais_days` este o limită de sus. Nu filtrează practic nimic. Nu am adăugat o poartă nouă la antrenare (ar fi schimbat modelul după ce am văzut testul). Singura poartă care chiar lucrează este „cel puțin un eveniment în Marea Neagră”.
 - 🧮 A doua bază, mai cinstită: `event_days` = numărul de zile (UTC) în care începe sau se termină un eveniment folosit (`features.event_days`). Apare în explicație lângă `ais_days`. ⚠️ Subestimează: o zi pe mare fără niciun eveniment are totuși AIS.
 - ⚠️ Raportul 4Wings dă ore de prezență pe navă, dar numai în dreptunghi și numai în perioadele cerute, deci nu poate înlocui `ais_days`. Ar cere un raport per navă; nu l-am făcut.
 - 🧮 `encounters_per30` nu intră în model: GFW nu a dat nicio întâlnire pentru navele listate, iar setul nu mai descarcă întâlnirile (`n_encounters` are 0,00 în tabelul din raport).
@@ -234,14 +252,17 @@ Toate se calculează în fereastra dinaintea datei limită (`features.build`, `D
 - ❓ Pragul de alertă este `DEFAULT_THRESHOLD_SCORE = 90.0` (`evaluate.py`), adică 10 % dintre comparațiile din antrenare sunt peste el (raport: 0,100), fixat din antrenare, înainte de scorarea testului. Pragurile 80 și 95 (`EXTRA_THRESHOLDS`) sunt raportate alături.
 - ❓ Cuvintele de nivel (`model.level_words`): ≥ 95 „very high (top 5% vs. comparison vessels)”, ≥ 90 „high (top 10% …)”, ≥ 75 „elevated”, sub 75 „not elevated”. Tăieturile sunt provizorii.
 - 🧮 Explicația per navă (`model.explain`): contribuția fiecărei trăsături = coeficient × valoare standardizată. Se afișează primele 3 contribuții **pozitive și cu valoare brută diferită de zero**, în cuvinte, cu valoarea brută (de exemplu „7 AIS gaps, 310 h in total, in 180 days”), plus baza: zile AIS, evenimente folosite, treceri radar (0). Dacă nicio trăsătură nu se califică, ieșirea spune asta în cuvinte (`reasons_note`). Test: `test_zero_input_is_never_a_reason_even_with_negative_coefficient`. Motiv: coeficientul golurilor în lume este negativ, deci „0 goluri” ar fi apărut ca motiv pentru o navă de comparație.
-- 🧮 „Date insuficiente” (`INSUFFICIENT_RO` în `score.py`): o navă negăsită în GFW (`not_found`), fără niciun eveniment în regiune în fereastră (`not_in_region`) sau cu mai puțin de `DEFAULT_MIN_AIS_DAYS = 30` zile de AIS în fereastră (`insufficient_data`) primește eticheta „date insuficiente”, niciodată un scor mic. Testul `test_insufficient_data_never_gets_a_score`. În antrenare sunt excluse și numărate separat (`report.json` → `funnel`). ❓ Pragul de 30 de zile este provizoriu.
+- 🧮 „Date insuficiente” (`INSUFFICIENT_RO` în `score.py`): o navă negăsită în GFW (`not_found`) sau cu mai puțin de `DEFAULT_MIN_AIS_DAYS = 30` zile de AIS în fereastră (`insufficient_data`) primește eticheta „date insuficiente”, niciodată un scor mic. Testul `test_insufficient_data_never_gets_a_score`. În antrenare sunt excluse și numărate separat (`report.json` → `funnel`). ❓ Pragul de 30 de zile este provizoriu.
+- 🧮 **În afara populației de antrenare** (`OUT_OF_POPULATION_RO` în `score.py`, de la 2026-11-28): o navă fără niciun eveniment în Marea Neagră în fereastră (`not_in_region`) primește „în afara populației de antrenare: fără activitate în Marea Neagră în fereastră” și **nici un număr**, nici unul marcat. Motiv: fiecare rând de antrenare are cel puțin un eveniment în regiune, deci modelul nu a văzut niciodată o astfel de navă. Teste pe nave sintetice: `test_no_black_sea_event_is_out_of_population_and_gets_no_number`, `test_score_cli_out_of_population_prints_no_number`.
+- 🧮 Ieșirea reală, 2026-11-28, pentru o navă listată în pachetul 20 fără eveniment în Marea Neagră în fereastră (una din cele 57; IMO 8862935, `--asof 2026-04-23`, data limită): „Status: în afara populației de antrenare: fără activitate în Marea Neagră în fereastră (outside the training population: …; no score is given)”, bază 0 evenimente folosite.
+- 🧮 Sursa datelor la `score --imo`: setul stocat numai dacă îi acoperă fereastra (`fetch_start <= as-of − 180 z` și `as-of <= fetch_end`); altfel API-ul GFW live (cu cache în `data/gfw/`, cere token). `--asof` implicit este azi, după orice fereastră stocată, deci fără `--asof` comanda întreabă mereu API-ul. Ieșirea scrie acum sursa („data: stored dataset” sau „data: GFW API”). Pentru aceeași navă fără `--asof` (2026-11-28, după listare) a mers la API, a găsit evenimente în regiune și a dat un scor, cu avertismentul că include comportament de după listare.
 
-## 7. Rezultate (rularea din 2026-11-28; `runs/risk/report.md`, `report.json`)
+## 7. Rezultate (rularea din 2026-11-28; [`data/10-raport-antrenare.md`](data/10-raport-antrenare.md), `.json`)
 
 ### Pâlnia
 
 - 🧮 Pozitive (lista UE): 690 listate → 690 IMO valide → 687 găsite în GFW → 682 cu tip permis → 225 cu eveniment în regiune → 225 cu date suficiente (0 „date insuficiente”) → 200 antrenare, 25 test.
-- ❓ Raportul `report.md` arată la „stored” 685 de pozitive, iar manifestul setului 682. Diferența de 3 nu este explicată de noi. Fișierele din `data/gfw/dataset/vessels/` sunt 685 de pozitive și 1.125 de comparații.
+- 🧮 685 față de 682 (numărat 2026-11-28 în `data/gfw/dataset/`): din cele 685 de fișiere de pozitive, 682 au starea `ok` și 3 starea `not_found`. Cele 3 sunt nave listate pe care GFW nu le-a găsit (690 listate − 687 găsite = 3; pachetele 17, 19 și 21), salvate ca fișiere fără identități și fără evenimente. Manifestul numără la „stored” doar navele găsite cu tip permis (682); raportul de antrenare număra toate fișierele (685). Eticheta din raport este acum „stored (files, incl. not-found stubs)”, cu o notă. Comparații: 1.125 de fișiere, toate `ok`.
 - 🧮 Comparații: 1.125 stocate → 1.079 cu eveniment în regiune → 1.079 cu date suficiente → 960 antrenare, 119 test.
 - 🧮 Navele listate în pachetele de test (20 și 21): **85 listate**; 83 stocate, 1 negăsită în GFW, 2 nestocate (IMO invalid sau tip nepermis); din 82 găsite, **57 fără niciun eveniment în Marea Neagră în cele 180 de zile**, 0 cu AIS insuficient, **25 notate**. Deci 25 din 85 au putut fi notate; ceilalți 60 nu au fost acoperiți.
 - 🧮 Setul de test = pachetele 20 și 21: **25 de nave listate + 119 de comparație = 144**; ponderea celor listate este 25/144 = 0,174. Antrenare: 200 + 960 = 1.160 (ponderea 0,172).
@@ -292,7 +313,32 @@ Toate se calculează în fereastra dinaintea datei limită (`features.build`, `D
 - 🧮 Avansurile susținute la pozitive, prag 90 (n = 8): [6,7): 1, [10,11): 1, [12,13): 1, [15,16): 1, [17,18): 1, [23,24): 1, ≥ 26: 2.
 - ⚠️ Mediana avansului este aceeași la comparațiile semnalate (16 săptămâni la pragul 90) ca la pozitive, deci avansul nu separă clasele.
 
+### De ce avansul arată la fel la ambele clase (modelul salvat, prag 90, test)
+
+Navele peste prag la data limită: 8 pozitive și 8 comparații. Comparăm scorul de la 26 de săptămâni înainte cu cel de la data limită (raport, secțiunea „Score dynamics”).
+
+- 🧮 Comparații semnalate: scorul se mișcă puțin, mediana schimbării absolute 4,7 puncte (maxim 22,9; n = 7 notabile la 26 de săptămâni din 8). La 7 din 8, cele trei numere de identitate sunt identice la 26 de săptămâni și la data limită.
+- 🧮 Pozitive semnalate: mediana schimbării 15,9 puncte (maxim 42,7; n = 5 notabile la 26 de săptămâni din 8; celelalte 3 nu puteau fi notate atunci). Numerele de identitate sunt identice la 3 din 8.
+- 🧮 Partea identității: suma contribuțiilor celor trei intrări de identitate (coeficient × valoare standardizată) împărțită la suma contribuțiilor tuturor intrărilor, la data limită (față de o navă medie din antrenare; totalul a fost pozitiv la toate 16). Mediana: 0,63 (0,40–0,84) la pozitive, 0,67 (0,02–0,92) la comparații. Deci aproximativ două treimi din „peste medie” vin din identitate, la ambele clase.
+- ⚠️ Concluzie: la comparații scorul e aproape fix pe 26 de săptămâni, pentru că vine mai ales din numere de identitate cumulate pe viață (secțiunea 5). O comparație semnalată la data limită era deci semnalată și cu luni înainte; de aici același avans median. La pozitive scorul se schimbă mai mult (schimbare absolută, fără semn), dar pe doar 5 nave.
+- ⚠️ Avansul este tăiat la 26 de săptămâni de felul evaluării (`DEFAULT_OFFSETS_WEEKS` 0–26); „≥ 26” nu înseamnă 26.
+
+### Sensibilitate: tipul navei (rulare separată, nu modelul salvat)
+
+Întrebarea: separă modelul doar petrolierele (`OTHER_NON_FISHING`) de cargouri (`CARGO`)? Am refăcut totul cu ambele clase restrânse la `OTHER_NON_FISHING` înainte de împărțire (`python -m shadowaudit.risk.train --only-types OTHER_NON_FISHING --out-dir runs/risk/sens_onf`; aceeași rulare se face automat în `runs/risk/sens_onf/` la `train`). Același set de trăsături, C, fereastră, împărțire și regulă de prag; scorul 90 e recalibrat pe comparațiile de antrenare ale acestei rulări. Nimic din modelul salvat nu s-a schimbat (`model.json` identic octet cu octet).
+
+| Rulare | antrenare n (pozitive) | test n | pozitive test | pondere | PR-AUC test (IÎ 95 %) | referință | pozitive peste 90 | comparații peste 90 | p permutare |
+|---|---|---|---|---|---|---|---|---|---|
+| modelul salvat (CARGO + OTHER_NON_FISHING) | 1.160 (200) | 144 | 25 | 0,174 | 0,346 (0,202–0,558) | 0,174 | 8/25 | 8/119 | 0,0149 |
+| doar `OTHER_NON_FISHING` | 452 (177) | 56 | 19 | 0,339 | 0,747 (0,557–0,891) | 0,339 | 9/19 | 1/37 | 0,0050 |
+
+- 🧮 Rezultatul **se menține**: pe nave de același tip GFW, PR-AUC 0,747 față de ponderea 0,339 (n = 56). Cele două PR-AUC (0,747 și 0,346) nu se compară direct, pentru că ponderile diferă. Testul de permutare: 0 din 200 de permutări ≥ real, media permutărilor 0,394, percentila 95: 0,569; p = 0,0050 este cea mai mică valoare posibilă cu 200 de permutări.
+- 🧮 Modelul salvat (nerefăcut), pe rândurile de test `OTHER_NON_FISHING`: 7 din 19 pozitive și 1 din 37 comparații peste 90. Pe rândurile `CARGO`: 1 din 6 pozitive și 7 din 82 comparații.
+- ⚠️ Deci modelul nu separă doar tipurile. Cifrele principale (8 din 25 față de 8 din 119) sunt însă pe un set cu tipuri dezechilibrate; cu n = 8 alarme false nu putem spune de ce sunt mai ales `CARGO`. `OTHER_NON_FISHING` cuprinde și alte nave decât petrolierele (GFW nu are tipul „tanker”, secțiunea 3), iar comparațiile nu sunt potrivite pe `geartype`. Set mic (19 pozitive), intervale largi. Nu înlocuim modelul salvat cu această rulare: ar fi o alegere făcută după ce am văzut testul.
+
 ### Propoziția rezumat generată de raport (tradusă fidel)
+
+⚠️ Rezervă la săptămâni (vezi mai sus): comparațiile semnalate au același avans median (16), scorul lor aproape nu se mișcă, iar 26 de săptămâni este plafonul evaluării.
 
 > Din cele 25 de nave sancționate în 2026 pe care le-am putut nota (din 85 listate; din celelalte 60, 57 nu au activitate în Marea Neagră în GFW în cele 180 de zile dinaintea listării, 1 nu a fost găsită în GFW, 2 nu sunt de un tip de navă permis sau nu au IMO valid), 8 erau peste pragul de alertă (scor 90) în ziua dinaintea listării și fuseseră peste el continuu o mediană de 16 săptămâni; la același prag, 8 din cele 119 nave de comparație au fost semnalate și ele.
 
@@ -300,7 +346,9 @@ Toate se calculează în fereastra dinaintea datei limită (`features.build`, `D
 
 ### Putem spune
 
-- 🧮 Pe navele sancționate în 2026 (pachetele 20 și 21) care au avut activitate în Marea Neagră în GFW (25 din 85 listate), modelul antrenat numai pe pachetele din 2024–2025 a pus 8 peste pragul de alertă (scor 90) în ziua dinaintea listării, continuu o mediană de 16 săptămâni (q1–q3: 11,5–23,75; n = 8; 2 cenzurate). La același prag, 8 din 119 nave de comparație au fost semnalate și ele. Deci o alertă la acest prag a fost corectă în jumătate din cazuri pe acest set de test (8 din 16), față de o pondere de bază de 25 din 144 (0,174).
+- 🧮 **Cifra pentru pitch: „8 din 25 față de 8 din 119”.** Pe navele sancționate în 2026 (pachetele 20 și 21) care au avut activitate în Marea Neagră în GFW (25 din 85 listate), modelul antrenat numai pe pachetele din 2024–2025 a pus 8 peste pragul de alertă (scor 90) în ziua dinaintea listării. La același prag, 8 din 119 nave de comparație au fost semnalate și ele. Deci o alertă la acest prag a fost corectă în jumătate din cazuri pe acest set de test (8 din 16), față de o pondere de bază de 25 din 144 (0,174).
+- ⚠️ Săptămânile se pot cita doar cu rezerva lor: pozitivele semnalate au stat peste prag o mediană de 16 săptămâni (q1–q3: 11,5–23,75; n = 8; 2 cenzurate), dar comparațiile semnalate au **același** avans median (16), scorul se schimbă încet (mediana schimbării pe 26 de săptămâni: 4,7 puncte la comparații, 15,9 la pozitive) și avansul e tăiat la 26 de săptămâni de evaluare (secțiunea 7).
+- 🧮 Tipul navei: pe nave de același tip GFW (`OTHER_NON_FISHING`), rezultatul se menține: PR-AUC 0,747 (0,557–0,891) față de ponderea 0,339, n = 56, 9 din 19 pozitive și 1 din 37 comparații peste 90, p = 0,0050. Deci modelul nu separă doar petrolierele de cargouri. Modelul salvat, pe rândurile de test `OTHER_NON_FISHING`: 7 din 19 pozitive față de 1 din 37 comparații; pe `CARGO`: 1 din 6 față de 7 din 82 (secțiunea 7).
 - 🧮 PR-AUC pe test 0,346 (IÎ 95 % 0,202–0,558) față de 0,174 la ordonare întâmplătoare (n = 144); permutare p = 0,0149 (200 de permutări).
 - 🧮 Recall la prag: 32 % (8 din 25). Set de test mic, intervale largi: un rezultat de prototip, de repetat cu un grup de comparație mai mare și cu alte regiuni.
 - ⚠️ Ce este semnalul de fapt: în mare parte schimbări de identitate (pavilioane, nume) și ponderea vizitelor în porturi rusești. Modelul cu doar identitate ajunge singur la PR-AUC 0,298 (0,183–0,474). Asta e aproape de ce urmărește deja un analist uman și este mărimea cinstită a rezultatului.
@@ -310,7 +358,8 @@ Toate se calculează în fereastra dinaintea datei limită (`features.build`, `D
 
 - Că „prezicem sancțiuni”.
 - Nicio cifră fără n-ul ei.
-- „Săptămâni de avertizare” ca și cum ar separa clasele: comparațiile semnalate au aceeași mediană de avans (16 săptămâni la pragul 90).
+- „Săptămâni de avertizare” ca și cum ar separa clasele: comparațiile semnalate au aceeași mediană de avans (16 săptămâni la pragul 90), scorul lor aproape nu se mișcă pe 26 de săptămâni (identitate cumulată pe viață), iar 26 este plafonul evaluării.
+- Un scor pentru o navă fără activitate în Marea Neagră în fereastră: e în afara populației de antrenare și `score` nu dă număr.
 - Că golurile AIS conduc scorul: referința pe numărul de goluri este la nivelul întâmplării (PR-AUC 0,174), iar în dreptunghiul Mării Negre nu apare niciun gol GFW (în rândurile de antrenare, n_gaps = 0 la toate cele 200 + 960 de nave; secțiunea 5).
 - Că funcționează pe pachetul 21 luat singur: PR-AUC 0,276 (0,110–0,494), n = 67, 12 pozitive, ponderea 0,179; intervalul include ponderea. (Pachetul 20: 0,427 (0,215–0,737), n = 77, 13 pozitive, ponderea 0,169.)
 - Că cele 60 de nave listate în 2026 care nu au fost notate au fost acoperite: 57 nu au activitate în Marea Neagră în GFW în fereastră, 1 nu a fost găsită, 2 nu au IMO valid sau tip permis.
@@ -325,6 +374,9 @@ Toate se calculează în fereastra dinaintea datei limită (`features.build`, `D
 - ⚠️ Golurile AIS „probabil intenționate” din GFW cer cel puțin 12 ore și un început la cel puțin 50 de mile marine de țărm ([data caveats](https://globalfishingwatch.org/our-apis/documentation/docs/v3/general-api-doc/data-caveats)). Lângă Varna ele nu pot apărea. 🧮 În dreptunghi nu a apărut niciun gol AIS (secțiunea 5).
 - ⚠️ 0 întâlniri GFW pentru 29 de nave listate: indiciu că transferurile ship-to-ship dintre petroliere lipsesc din setul de întâlniri, nu o dovadă.
 - 🧮 Trăsăturile radar nu sunt incluse (`radar_passes = 0`).
+- ⚠️ Tipurile sunt dezechilibrate între clase (pozitive mai ales `OTHER_NON_FISHING`, comparații mai ales `CARGO`, secțiunea 4); rularea de sensibilitate arată că semnalul rămâne în interiorul unui tip; 7 din cele 8 alarme false ale modelului salvat sunt `CARGO` (din 82 de comparații `CARGO`), n mic (secțiunea 7).
+- ⚠️ Poarta „date insuficiente” nu se declanșează (0 din 1.304), pentru că `ais_days` este o limită de sus (secțiunea 5).
+- ⚠️ Termenii API GFW interzic „derivative products from the API” (2.E); nu știm dacă un model antrenat intră aici (secțiunea 3, întrebarea 36).
 - ❓ Lista UE poate veni după listările SUA/UK; nu am verificat.
 - ⚠️ Datele GFW sunt CC BY-NC 4.0, doar uz necomercial; rapoartele poartă „Powered by Global Fishing Watch”. Token-ul GFW nu este setat pe server (nefăcut); modulul nu rulează pe site.
 - ⚠️ PR-AUC și precizie/recall la k în loc de acuratețe, pentru că cu puține pozitive acuratețea răsplătește „nimeni nu e suspect”; graficul precizie-recall este mai informativ pe date dezechilibrate: [Saito și Rehmsmeier, PLoS ONE 2015](https://doi.org/10.1371/journal.pone.0118432), sursă neverificată de noi (nu am deschis DOI-ul). Definiția average precision: [scikit-learn](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.average_precision_score.html), link neverificat de noi.
@@ -343,10 +395,13 @@ python -m shadowaudit.risk.probe --n 20
 # 3. setul, cu opțiunile folosite pe 2026-11-28 (2.278 de cereri, 2.077,2 s)
 python -m shadowaudit.risk.dataset --allowed-types OTHER_NON_FISHING,CARGO --controls-per-positive 5 --max-requests 15000
 
-# 4. antrenare + raport (runs/risk/model.json, report.md, report.json)
+# 4. antrenare + raport (runs/risk/model.json, report.md, report.json; rândurile per navă
+#    în report_vessels.json; sensibilitatea doar OTHER_NON_FISHING în runs/risk/sens_onf/)
 python -m shadowaudit.risk.train
+#    raportul agregat publicat: cp runs/risk/report.{md,json} research/data/ (10-raport-antrenare.*)
 
-# 5. scor pentru o navă (afișează „date insuficiente” când nu poate nota)
+# 5. scor pentru o navă („date insuficiente” sau „în afara populației de antrenare” când nu poate
+#    nota); cu --asof în fereastra stocată nu cere rețea, fără --asof întreabă API-ul GFW
 python -m shadowaudit.risk.score --imo <IMO> [--asof YYYY-MM-DD]
 ```
 
@@ -372,6 +427,7 @@ Toți sunt ❓ „de discutat cu mentorul”.
 | Împărțirea `DEFAULT_SPLIT` | 2026-01-01 | `train.py` | lasă doar 2 pachete la test |
 | `DEFAULT_C` | 1,0 | `model.py` | netestat |
 | Set de trăsături implicit | `no_region_volume` | `features.py` | ales din cauza selecției comparațiilor, nu dintr-o validare |
+| Tipuri la sensibilitate `DEFAULT_SENSITIVITY_TYPES` | `OTHER_NON_FISHING` (`--sensitivity-types`; `--only-types` implicit oprit) | `train.py` | doar verificare, nu schimbă modelul salvat |
 | `val_fraction`, `BOOSTING_MARGIN` | 0,25; 0,05 | `model.py` | doar pentru comparația cu boosting |
 | Pragul de alertă `DEFAULT_THRESHOLD_SCORE` | 90,0 (alături 80 și 95) | `evaluate.py` | 10 % dintre comparațiile de antrenare; nu e optimizat |
 | Cuvinte de nivel `level_words` | 95, 90, 75 | `model.py` | tăieturi alese de noi |

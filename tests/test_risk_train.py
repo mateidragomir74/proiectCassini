@@ -48,7 +48,9 @@ def test_end_to_end_synthetic(tmp_path, capsys):
     assert "Powered by Global Fishing Watch" in md and "SYNTHETIC" in md
     f = rep["funnel"]
     assert f["positive"]["insufficient_data"] == 1
-    assert synth_imo(900) in rep["insufficient_data"]
+    assert rep["insufficient_data_count"] == 1 and "insufficient_data" not in rep
+    vessels = json.loads((out / T.VESSELS_FILE).read_text(encoding="utf-8"))
+    assert synth_imo(900) in vessels["insufficient_data"]
     for role in ("positive", "control"):
         assert f[role]["train"] + f[role]["test"] == f[role]["enough_data"]
     assert rep["split"]["test_cohorts"] == ["P3"]
@@ -182,3 +184,100 @@ def test_zero_in_region_gaps_are_dropped_at_fit(tmp_path):
     assert m.feature_names == rep["features_used"]
     assert m.baseline_feature == "gaps_world_per30"
     assert "zero variance" in (tmp_path / "out" / "report.md").read_text(encoding="utf-8")
+
+
+def _move_out_of_region(r):
+    from dataclasses import replace
+    from test_risk_synth import OUTSIDE
+    r.events = [replace(e, lat=OUTSIDE[0], lon=OUTSIDE[1]) for e in r.events]
+    return r
+
+
+def test_no_black_sea_event_is_out_of_population_and_gets_no_number(tmp_path):
+    ds, recs = synth_dataset(tmp_path)
+    T.run(ds, tmp_path / "o", n_boot=20)
+    mdl = M.RiskModel.load(tmp_path / "o" / "model.json")
+    r = _move_out_of_region(next(x for x in recs if x.role == "positive" and x.cohort == "P3"))
+    assert not imo_mod.is_valid(r.imo)
+    res = S.score_vessel(mdl, r.identities, r.events, r.cutoff)
+    assert res["status"] == F.STATUS_NO_REGION and res["score"] is None
+    assert res["label"] == ("în afara populației de antrenare: fără activitate în Marea Neagră "
+                            "în fereastră")
+    assert "outside the training population" in res["reason"]
+    assert "level" not in res and "baseline_score" not in res
+
+
+def test_score_cli_out_of_population_prints_no_number(tmp_path, capsys):
+    ds, recs = synth_dataset(tmp_path)
+    T.run(ds, tmp_path / "o", n_boot=20)
+    man, recs = D.load_dataset(ds)
+    man.pop("files")
+    r = _move_out_of_region(next(x for x in recs if x.role == "positive" and x.cohort == "P3"))
+    D.save_records(ds, recs, man)
+    capsys.readouterr()
+    code = S.main(["--imo", r.imo, "--asof", r.cutoff.isoformat(),
+                   "--model", str(tmp_path / "o" / "model.json"), "--dataset-dir", str(ds),
+                   "--csv", str(tmp_path / "none.csv")])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "în afara populației de antrenare" in out and "stored dataset" in out
+    assert "Score " not in out and "/100" not in out
+
+
+def test_only_types_filters_both_classes_and_reports_crosstab(tmp_path):
+    ds, recs = synth_dataset(tmp_path)
+    man, recs = D.load_dataset(ds)
+    man.pop("files")
+    for i, r in enumerate(recs):  # half of each class becomes CARGO
+        if i % 2:
+            r.identities = [replace_type(x, "cargo") for x in r.identities]
+    D.save_records(ds, recs, man)
+    code, full = T.run(ds, tmp_path / "full", n_boot=20, n_perm=0, compare_sets=False)
+    ct = full["type_crosstab"]
+    assert set(ct) == {"train", "test"}
+    assert ct["train"]["positive"].get("CARGO") and ct["train"]["control"].get("CARGO")
+    code, rep = T.run(ds, tmp_path / "only", n_boot=20, n_perm=0, compare_sets=False,
+                      only_types=["other"])
+    assert rep["only_types"] == ["OTHER"]
+    for side in ("train", "test"):
+        for cls in ("positive", "control"):
+            assert set(rep["type_crosstab"][side][cls]) <= {"OTHER"}
+    n_full = sum(full["funnel"][r]["stored"] for r in ("positive", "control"))
+    n_only = sum(rep["funnel"][r]["stored"] for r in ("positive", "control"))
+    assert 0 < n_only < n_full
+    assert M.RiskModel.load(tmp_path / "only" / "model.json").meta["only_types"] == ["OTHER"]
+
+
+def test_sensitivity_run_goes_to_its_own_dir_and_main_model_is_unchanged(tmp_path):
+    ds, recs = synth_dataset(tmp_path)
+    T.run(ds, tmp_path / "a", n_boot=20, n_perm=0, compare_sets=False)
+    T.run(ds, tmp_path / "b", n_boot=20, n_perm=0, compare_sets=False,
+          sensitivity_types=["OTHER"])
+    a = json.loads((tmp_path / "a" / "model.json").read_text(encoding="utf-8"))
+    b = json.loads((tmp_path / "b" / "model.json").read_text(encoding="utf-8"))
+    assert a == b
+    assert (tmp_path / "b" / "sens_o" / "model.json").is_file()
+    rep = json.loads((tmp_path / "b" / "report.json").read_text(encoding="utf-8"))
+    assert rep["sensitivity"][0]["only_types"] == ["OTHER"]
+    assert "Sensitivity: only GFW type OTHER" in (tmp_path / "b" / "report.md").read_text(
+        encoding="utf-8")
+
+
+def test_report_has_no_per_vessel_rows(tmp_path):
+    """report.json / report.md carry aggregates only; IMOs live in report_vessels.json."""
+    ds, recs = synth_dataset(tmp_path, extra=[insufficient_record()])
+    out = tmp_path / "o"
+    T.run(ds, out, n_boot=20, n_perm=0)
+    text = (out / "report.json").read_text(encoding="utf-8") + (out / "report.md").read_text(
+        encoding="utf-8")
+    man, recs = D.load_dataset(ds)
+    assert recs and not [r.imo for r in recs if r.imo in text]
+    assert (out / T.VESSELS_FILE).is_file()
+    rep = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    sd = rep["score_dynamics_test"]
+    assert sd["weeks"] == 26 and "positives" in sd and "controls" in sd
+
+
+def replace_type(identity, t):
+    from dataclasses import replace
+    return replace(identity, shiptype=t, shiptypes=())
