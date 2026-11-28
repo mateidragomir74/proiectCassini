@@ -41,6 +41,17 @@ Lucruri pe care nu le-am putut verifica din cod sau din surse publice. Fiecare a
 21. **Plată per navă, abonament sau ambele?** Din ce interviuri scoatem răspunsul?
 22. **De unde luăm tipul de marfă / capacitatea navei**, dincolo de categoria grosieră din AIS?
 
+## AI: scor învățat din sancțiunile UE (ales pe 2026-11-28, [09](09-idei-din-todo.md))
+
+23. **AIS istoric:** API-ul Global Fishing Watch dă evenimente istorice (goluri, staționări, porturi, întâlniri), gratuit, dar **doar pentru uz necomercial** ([09](09-idei-din-todo.md)). Rămân de hotărât:
+    - Cine își face cont GFW și cu ce justificare? Formularul cere o organizație care „sprijină folosirea sustenabilă a resurselor oceanului”, iar GFW poate respinge contul.
+    - Îi scriem lui GFW despre uz comercial sau prezentăm în pitch doar ca prototip de cercetare?
+    - Flag-ul de gol intenționat cere ≥ 50 de mile marine de țărm, deci nu apare niciodată în zona Varna. Extindem zona de analiză spre larg?
+    - Unde sunt clasificate tancurile (nu au tip separat) și dacă întâlnirile NON_FISHING-NON_FISHING prind transferurile tanc–tanc.
+24. **Cine face lista navelor sancționate cu data listării** (IMO, pachet, dată), din anexele regulamentelor UE?
+25. **Cine vorbește cu mentorul și când?** Întrebările sunt în [09](09-idei-din-todo.md), secțiunea „Întrebări pentru mentor”.
+26. **Metoda pentru etichete incomplete și dezechilibru** (positive-unlabeled, metrică): de decis cu mentorul.
+
 ## De citit (n-am putut)
 
 - Participant Playbook (PDF-ul nu s-a putut parsa): **criteriile de jurizare și cerințele de predare**.

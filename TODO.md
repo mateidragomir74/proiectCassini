@@ -45,9 +45,28 @@ Legendă: ✅ gata · 🟡 făcut, dar doar pe `hackathon-build` (nu e în `main
 ### Scor, istoric, dosar
 - [ ] Bază de istoric indexată pe IMO și pe celulă de hartă (colecții PocketBase, schema în `schema/*.json`)
 - [ ] Regula „fără date din viitor”: evenimentele intră la momentul procesării scenei
-- [ ] Motor de scor 0–100 cu ponderile din README
+- [ ] Motor de scor 0–100. Ponderile din README rămân doar ca variantă de rezervă (fără sursă); ținta e scorul învățat de mai jos
 - [ ] Hartă de hotspot-uri + prognoză de risc pe zone
 - [ ] Export dosar PDF/JSON (imagini radar, ID-uri de scenă, timestamp UTC, disclaimer)
+
+### AI: scor învățat din lista de sancțiuni UE (ales pe 2026-11-28)
+
+Înlocuiește ponderile inventate ale scorului cu un model antrenat pe navele pe care UE le-a sancționat deja.
+Testul principal: **ar fi marcat ShadowAudit navele sancționate înainte de sancțiune, și cu câte săptămâni?**
+De ce, riscuri și surse: [research/09-idei-din-todo.md](research/09-idei-din-todo.md#ai-scor-învățat-din-lista-de-sancțiuni-ue).
+
+- [ ] **Discuție cu mentorul** (data science / AI): model, metrică, scurgeri de date din viitor (lista de întrebări e în research/09)
+- [x] **Sursa de AIS istoric**: găsită, API-ul Global Fishing Watch v3 (evenimente istorice, gratuit). **Doar uz necomercial**, detalii în research/09
+- [ ] Cont GFW + token (în `.env.local`, niciodată în cod sau în browser) și atribuirea „Powered by Global Fishing Watch”
+- [ ] Testăm: căutare navă după IMO → ID GFW → golurile ei; verificăm de la ce an există istoric
+- [ ] Decizie: îi scriem lui GFW despre uz comercial sau rămâne prototip de cercetare în pitch?
+- [ ] Lista navelor sancționate de UE cu **data listării** fiecăreia (din anexele regulamentelor / comunicatele Consiliului), în format tabel: IMO, nume, pachet, dată
+- [ ] Caracteristici pe navă, calculate **doar din datele de dinainte de data-limită**: goluri AIS, `ais_no_radar_return`, ținte întunecate din apropiere, întâlniri în larg, salturi de poziție
+- [ ] Grup de comparație: nave care nu sunt pe listă (atenție, nu sunt neapărat „curate”)
+- [ ] Antrenare cu separare în timp: învățăm pe navele sancționate până la o dată, testăm pe cele sancționate după
+- [ ] Cifra pentru pitch: câte dintre navele sancționate ulterior erau în topul scorurilor și cu câte săptămâni înainte
+- [ ] Explicația scorului pe navă (ce caracteristici l-au urcat), pentru dosar și pentru bănci
+- [ ] Afișăm și incertitudinea: pe câte treceri radar și câte zile de AIS se bazează scorul
 
 ### Galileo
 - [ ] Hotărâm ce arătăm concret la demo (README: `[TBA]`)

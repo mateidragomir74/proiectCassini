@@ -208,10 +208,6 @@ section.block{padding:clamp(3.5rem,7vw,6rem) 0}
 .gap{background:linear-gradient(90deg,rgba(27,143,196,.14),rgba(47,199,159,.10));border-radius:var(--radius);box-shadow:var(--shadow);padding:1.3rem 1.4rem;max-width:760px}
 .gap b{color:var(--sea-soft)}
 
-.limits{display:grid;grid-template-columns:repeat(2,1fr);gap:1rem}
-.limits div{border-left:2px solid var(--line);padding:.3rem 0 .3rem 1.1rem}
-.limits h3{margin:0 0 .3rem;font-size:1rem}
-.limits p{margin:0;color:var(--muted);font-size:.9rem}
 
 .final{text-align:center;padding:clamp(4rem,8vw,7rem) 0;
   background:radial-gradient(50% 80% at 50% 100%,rgba(47,199,159,.14),transparent 70%)}
@@ -235,7 +231,7 @@ footer.foot p{margin:.3rem 0}
 @media (max-width:760px){
   .nav ul{display:none}
   .nav .btn{margin-left:auto}
-  .cinema,.story,.urgency,.limits,.stack{grid-template-columns:1fr}
+  .cinema,.story,.urgency,.stack{grid-template-columns:1fr}
   .tag{display:none}
   .hud{left:.5rem;right:auto;bottom:.5rem;padding:.3rem .5rem}
   .hud span:not(.badge){display:none}
@@ -281,7 +277,6 @@ footer.foot p{margin:.3rem 0}
     <li><a href="#problem">The problem</a></li>
     <li><a href="#how">How it works</a></li>
     <li><a href="#value">What you get</a></li>
-    <li><a href="#limits">Limits</a></li>
   </ul>
   <a class="btn btn-sun" href="index.html">Open the live map</a>
 </header>
@@ -476,20 +471,6 @@ footer.foot p{margin:.3rem 0}
     <div class="gap reveal">
       <p style="margin:0">The EU already runs radar-plus-AIS surveillance through EMSA, but access is <b>restricted to authorised public users</b>. Private companies carrying the sanctions risk have no equivalent built on the same free Copernicus data. ShadowAudit is that equivalent.</p>
       <p class="src" style="margin:.6rem 0 0"><a href="https://emsa.europa.eu/csn-menu.html" rel="noopener">EMSA Copernicus Maritime Surveillance</a></p>
-    </div>
-  </div>
-</section>
-
-<!-- ===== LIMITS ===== -->
-<section class="block" id="limits">
-  <div class="wrap">
-    <span class="eyebrow reveal">What it can't do, said up front</span>
-    <h2 class="reveal">Honest limits make the findings stronger.</h2>
-    <div class="limits">
-      <div class="reveal"><h3>Small boats can slip through</h3><p>Wood or fibreglass boats under 20–25 m may be missed, and rough sea adds false returns. We target large commercial ships.</p></div>
-      <div class="reveal"><h3>A snapshot, not a live feed</h3><p>The satellite passes every few days. That's why ShadowAudit audits 30–180 days of history instead of tracking live.</p></div>
-      <div class="reveal"><h3>Radar sees a hull, not a name</h3><p>A bright point shows size and heading, not identity or cargo. That's why it's paired with AIS.</p></div>
-      <div class="reveal"><h3>Indicators, not verdicts</h3><p>An AIS gap can be a fault or poor coverage. Scores prioritise what to check. They are not a legal determination.</p></div>
     </div>
   </div>
 </section>

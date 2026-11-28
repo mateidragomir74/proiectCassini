@@ -32,6 +32,61 @@ Pentru fiecare: ce susține ideea cu sursă și ce nu are încă sursă.
 - ❓ **Ponderile nu sunt în README-ul din repo.** TODO-ul pomenește `ShadowAudit_README.md`, care **nu există în repo**. Nu pot verifica sau argumenta ponderile până nu le văd.
 - ✅ Precedent: EMSA dă fiecărei detecții un scor de încredere 1–100 ([EMSA](https://emsa.europa.eu/csn-menu.html)). Scara în sine e standard în domeniu.
 
+### AI: scor învățat din lista de sancțiuni UE
+
+Ales de echipă pe 2026-11-28 ca direcția de AI a proiectului (vezi `TODO.md`).
+
+**Ideea:** ponderile scorului (+40, +35, +45…) nu au sursă (vezi mai sus). În locul lor antrenăm un model care învață ce comportament aveau navele **înainte** să fie sancționate de UE. Apoi verificăm dacă modelul le-ar fi marcat la timp.
+
+**Întrebarea la care răspunde, pentru pitch:** „Dacă ShadowAudit rula anul trecut, ar fi marcat navele pe care UE le-a sancționat ulterior? Cu câte săptămâni înainte?” Asta transformă produsul din audit al trecutului în avertisment timpuriu, adică „anticipate” din Challenge #3.
+
+#### Ce o susține
+- ✅ **Există etichete publice, cu dată.** UE publică navele sancționate pe pachete. Pachetul 20 (23 apr 2026) a ajuns la 632 de nave, pachetul 21 (23 iul 2026) la peste 670 ([Comisia Europeană](https://finance.ec.europa.eu/news/eu-adopts-20th-package-sanctions-against-russia-2026-04-23_en), [Consiliul UE](https://www.consilium.europa.eu/en/press/press-releases/2026/07/23/21st-package-of-sanctions-eu-hits-russian-energy-financial-services-and-crypto-hard/); detalii în [07](07-problema-si-piata.md)). Pentru că listele vin în pachete succesive, se poate face o separare naturală în timp: antrenăm pe pachetele vechi și testăm pe cele noi.
+- ✅ **Comportamentul e măsurabil.** Navele legate de Rusia au de peste șase ori mai multe goluri AIS decât un grup de comparație european, iar aproximativ 16.000 dintre goluri sunt în Marea Neagră ([FTM](https://www.ftm.eu/articles/switching-ais-off-shadow-fleet-going-even-darker), pe date GFW; vezi [07](07-problema-si-piata.md)). Deci caracteristicile alese separă, cel puțin statistic, cele două grupuri.
+- ✅ **Rezolvă o gaură existentă:** ponderile ❓ din „Motor de scor” de mai sus.
+
+#### Riscuri (de spus deschis și de discutat cu mentorul)
+- ❓ **Lipsesc datele istorice.** aisstream.io e doar live, deci nu avem AIS din trecut. Fără AIS istoric pentru navele sancționate, modelul nu se poate antrena. Sursa candidată e API-ul Global Fishing Watch. **N-am verificat accesul, acoperirea în Marea Neagră sau termenii de utilizare.** E blocantul principal.
+- ⚠️ **Scurgeri de date din viitor (data leakage).** Navele își schimbă comportamentul *după* sancționare: pavilion, nume, rute. Caracteristicile se calculează strict din datele de dinainte de data listării. Altfel modelul „ghicește” sancțiunea din efectele ei, iar cifra din pitch e falsă.
+- ⚠️ **Etichetele sunt incomplete.** Navele care nu sunt pe listă nu sunt neapărat curate, pentru că UE nu le-a prins pe toate. Asta e o problemă de clasificare doar cu exemple pozitive și neetichetate (positive-unlabeled). ❓ Metoda potrivită o întrebăm pe mentor.
+- ⚠️ **Dezechilibru puternic:** câteva sute de nave sancționate față de mii de nave normale. Acuratețea simplă e înșelătoare. ❓ Metrica (precision@k, PR-AUC etc.) o alegem cu mentorul.
+- ⚠️ **Lista UE e politică, nu doar comportamentală.** Unele nave sunt listate pentru proprietar sau pentru marfă, nu pentru ce fac pe mare. Modelul învață „seamănă cu navele listate”, nu „face ceva ilegal”. Formularea din pitch rămâne „indicator de risc”.
+- ⚠️ **Radarul acoperă puțin istoric.** Avem ~2,3 treceri pe săptămână peste Varna ([01](01-sentinel1-date.md)), iar o navă sancționată poate să nu fi trecut niciodată prin zona noastră. ❓ Probabil la început caracteristicile vin mai mult din AIS, iar cele radar se adaugă unde există.
+- ❓ **Explicabilitatea:** o bancă nu acceptă o cutie neagră. Pentru fiecare scor trebuie să arătăm ce l-a urcat. Metoda (de exemplu SHAP sau un model simplu, interpretabil) o alegem cu mentorul.
+
+#### Sursa de AIS istoric: Global Fishing Watch API v3 (verificat pe 2026-11-28)
+Surse: [Events API](https://globalfishingwatch.org/our-apis/documentation/docs/v3/events), [Get all events](https://globalfishingwatch.org/our-apis/documentation/docs/v3/events/get-all-events), [Data caveats](https://globalfishingwatch.org/our-apis/documentation/docs/v3/general-api-doc/data-caveats), [Licență și limite](https://globalfishingwatch.org/our-apis/documentation/docs/license-rate-limits), [Autentificare](https://globalfishingwatch.org/our-apis/documentation/docs/authentication), [Pagina API](https://globalfishingwatch.org/our-apis/).
+
+**Ce oferă**
+- ✅ Evenimente: goluri AIS (*„AIS off (aka GAPs) for all vessel types”*), staționări (*loitering*), vizite în port, întâlniri, plus tipul `DARK_RENDEZVOUS`. Seturile de date: `public-global-gaps-events:latest`, `public-global-loitering-events:latest`, `public-global-port-visits-events:latest`, `public-global-encounters-events:latest`.
+- ✅ Filtre: interval de date, ID de navă, regiune sau geometrie GeoJSON (prin POST), tip de navă, pavilion. Identificarea navelor se face prin API-ul de căutare: *„Resolve an MMSI, IMO or name across +40 public vessel registries”*. Acolo afli ID-ul GFW al navei.
+- ✅ Token gratuit, emis pe loc, fără expirare, maximum 5 per utilizator. Limitele sunt de 50.000 de cereri pe zi și 1.500.000 pe lună. ❓ N-am verificat sintaxa exactă a căutării după IMO.
+
+**Definiția golului AIS „intenționat”** (flag-ul `gap-intentional-disabling`)
+- ✅ GFW înregistrează toate golurile de peste 6 ore, apoi le filtrează pe cele care ar putea fi opriri intenționate: gol de cel puțin **12 ore**, care începe la cel puțin **50 de mile marine de țărm**, într-o zonă cu recepție satelitară de peste 10 poziții pe zi, iar nava a avut cel puțin 14 poziții satelitare în cele 12 ore dinainte.
+- ✅ Limitele declarate de GFW: *„Gaps shorter than 12 hours are unreliable due to satellite periodicity.”* și *„Gap events less than 50 nautical miles from shore are unreliable”*. Modelul de recepție se bazează pe date din 2017–2019.
+- 🧮 **În zona noastră Varna, flag-ul de gol intenționat nu poate apărea niciodată.** 50 mile marine = 92,6 km. Marginea estică a zonei (`aoi.py`: 28,90° E) e la ~0,95° longitudine de coasta Varnei (~27,95° E), la 43,2° N: 0,95 × 111,32 km × cos(43,2°) ≈ 77 km < 92,6 km. Deci toată zona e la mai puțin de 50 de mile marine de țărm. ⚠️ Pentru antrenarea scorului contează golurile din larg (traseele spre Novorossiisk sau Kerci, centrul Mării Negre), nu cele din fața Varnei.
+
+**Limite pentru proiectul nostru**
+- ⚠️ **Tancurile nu sunt un tip separat.** Lista `vesselTypes` are CARGO, CARRIER, BUNKER, NON_FISHING, OTHER etc., dar nu TANKER. ❓ Nu e documentat în ce categorie intră tancurile.
+- ⚠️ **Întâlnirile tanc–tanc nu sunt listate explicit.** Singurele perechi cu tancuri sunt FISHING-TANKER și TANKER-FISHING. Există NON_FISHING-NON_FISHING, dar ❓ n-am verificat dacă acoperă transferurile ship-to-ship dintre petroliere. Definiția unei întâlniri: sub 500 m distanță timp de cel puțin 2 ore, cu poziții interpolate.
+- ❓ Data de început a istoricului de evenimente și întârzierea datelor nu sunt scrise în paginile citite. Singura dată menționată e metrica de acoperire, calculată din 1 ianuarie 2017.
+- ⚠️ GFW avertizează că unele evenimente lipsesc, altele pot fi greșite, iar tipul navei poate fi clasificat greșit.
+
+**Termenii de utilizare: blocant pentru produs, nu pentru hackathon**
+- ✅ *„Global Fishing Watch APIs are only available for non-commercial purposes.”* Licența e CC BY-NC 4.0. Pentru uz comercial: *„please contact us”*. Nu există preț public.
+- ✅ La înregistrare, utilizatorul trebuie să acționeze pentru *„an organization or entity that supports the sustainable use of ocean resources”*, iar GFW poate respinge contul.
+- ✅ Atribuire obligatorie (*„Powered by Global Fishing Watch.”*). Token-ul nu se publică și nu se pune în codul din browser.
+- ⚠️ Consecință: pentru un **prototip de hackathon** (cercetare, necomercial) pare acceptabil. ❓ Ca **sursă de date a unui produs plătit** (ShadowAudit vinde abonamente), e nevoie de un acord comercial cu GFW. Pentru pitch, GFW apare ca sursă de validare și antrenare, cu „acord comercial” trecut în roadmap.
+
+#### Întrebări pentru mentor
+1. Ce model se potrivește la câteva sute de exemple pozitive și etichete incomplete? Ceva simplu și interpretabil sau gradient boosting + SHAP?
+2. Cum construim corect separarea în timp și evităm scurgerile din viitor?
+3. Ce metrică raportăm juriului și ce metrică ar convinge o bancă?
+4. Cum afișăm incertitudinea când o navă are puține date?
+5. Ce sursă de AIS istoric ar recomanda, gratuită și legală?
+6. Ce ar critica un expert la abordarea asta?
+
 ### Regula „fără date din viitor”
 - Logica e corectă: un scor istoric nu trebuie să folosească informații care nu existau la momentul evenimentului. ❓ N-am o sursă externă. E o regulă de design, nu o afirmație factuală.
 
