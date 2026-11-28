@@ -1,0 +1,340 @@
+{
+ "type": "FeatureCollection",
+ "properties": {
+  "scene": "S1C_IW_GRDH_1SDV_20261124T155932_20261124T155957_010481_014F2A",
+  "acquired": "2026-11-24T15:59:44.850656+00:00",
+  "orbit": "ascending",
+  "area": "varna",
+  "sea_share_imaged": 1.0,
+  "targets": 15,
+  "settings": {
+   "window_px": 51,
+   "guard_px": 15,
+   "k_std": 5.0,
+   "min_db": 5.0,
+   "peak_db": 11.0,
+   "core_db": 8.0,
+   "min_len_m": 20.0,
+   "max_len_m": 400.0,
+   "shore_buffer_m": 400.0
+  },
+  "processed": "2026-11-28T15:04:19+00:00"
+ },
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.72202,
+     43.39275
+    ]
+   },
+   "properties": {
+    "id": "T001",
+    "lon": 28.72202,
+    "lat": 43.39275,
+    "length_m": 132,
+    "width_m": 54,
+    "heading_deg": 19,
+    "peak_db": 19.5,
+    "pixels": 34,
+    "shore_km": 6.38
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.17428,
+     43.38616
+    ]
+   },
+   "properties": {
+    "id": "T002",
+    "lon": 28.17428,
+    "lat": 43.38616,
+    "length_m": 79,
+    "width_m": 49,
+    "heading_deg": 96,
+    "peak_db": 31.1,
+    "pixels": 52,
+    "shore_km": 1.25
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.17359,
+     43.37795
+    ]
+   },
+   "properties": {
+    "id": "T003",
+    "lon": 28.17359,
+    "lat": 43.37795,
+    "length_m": 83,
+    "width_m": 50,
+    "heading_deg": 82,
+    "peak_db": 15.5,
+    "pixels": 15,
+    "shore_km": 2.15
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.4974,
+     43.36166
+    ]
+   },
+   "properties": {
+    "id": "T004",
+    "lon": 28.4974,
+    "lat": 43.36166,
+    "length_m": 147,
+    "width_m": 63,
+    "heading_deg": 46,
+    "peak_db": 16.1,
+    "pixels": 33,
+    "shore_km": 2.48
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.36181,
+     43.30337
+    ]
+   },
+   "properties": {
+    "id": "T005",
+    "lon": 28.36181,
+    "lat": 43.30337,
+    "length_m": 215,
+    "width_m": 56,
+    "heading_deg": 72,
+    "peak_db": 16.8,
+    "pixels": 39,
+    "shore_km": 10.3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.80234,
+     43.29721
+    ]
+   },
+   "properties": {
+    "id": "T006",
+    "lon": 28.80234,
+    "lat": 43.29721,
+    "length_m": 140,
+    "width_m": 62,
+    "heading_deg": 27,
+    "peak_db": 18.8,
+    "pixels": 39,
+    "shore_km": 7.94
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.98534,
+     43.2075
+    ]
+   },
+   "properties": {
+    "id": "T007",
+    "lon": 27.98534,
+    "lat": 43.2075,
+    "length_m": 128,
+    "width_m": 47,
+    "heading_deg": 86,
+    "peak_db": 24.8,
+    "pixels": 36,
+    "shore_km": 1.01
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.97168,
+     43.20425
+    ]
+   },
+   "properties": {
+    "id": "T008",
+    "lon": 27.97168,
+    "lat": 43.20425,
+    "length_m": 186,
+    "width_m": 52,
+    "heading_deg": 83,
+    "peak_db": 16.3,
+    "pixels": 29,
+    "shore_km": 1.34
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.99509,
+     43.20251
+    ]
+   },
+   "properties": {
+    "id": "T009",
+    "lon": 27.99509,
+    "lat": 43.20251,
+    "length_m": 105,
+    "width_m": 60,
+    "heading_deg": 82,
+    "peak_db": 17.1,
+    "pixels": 24,
+    "shore_km": 1.47
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.96856,
+     43.19923
+    ]
+   },
+   "properties": {
+    "id": "T010",
+    "lon": 27.96856,
+    "lat": 43.19923,
+    "length_m": 127,
+    "width_m": 55,
+    "heading_deg": 94,
+    "peak_db": 16.8,
+    "pixels": 23,
+    "shore_km": 1.58
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.97845,
+     43.19707
+    ]
+   },
+   "properties": {
+    "id": "T011",
+    "lon": 27.97845,
+    "lat": 43.19707,
+    "length_m": 152,
+    "width_m": 51,
+    "heading_deg": 83,
+    "peak_db": 25.8,
+    "pixels": 41,
+    "shore_km": 2.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.9638,
+     43.14963
+    ]
+   },
+   "properties": {
+    "id": "T012",
+    "lon": 27.9638,
+    "lat": 43.14963,
+    "length_m": 152,
+    "width_m": 47,
+    "heading_deg": 92,
+    "peak_db": 21.5,
+    "pixels": 33,
+    "shore_km": 1.67
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.95221,
+     43.08034
+    ]
+   },
+   "properties": {
+    "id": "T013",
+    "lon": 27.95221,
+    "lat": 43.08034,
+    "length_m": 116,
+    "width_m": 51,
+    "heading_deg": 78,
+    "peak_db": 26.1,
+    "pixels": 36,
+    "shore_km": 2.8
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     27.9437,
+     43.07786
+    ]
+   },
+   "properties": {
+    "id": "T014",
+    "lon": 27.9437,
+    "lat": 43.07786,
+    "length_m": 114,
+    "width_m": 54,
+    "heading_deg": 81,
+    "peak_db": 18.1,
+    "pixels": 26,
+    "shore_km": 2.26
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     28.19364,
+     43.04442
+    ]
+   },
+   "properties": {
+    "id": "T015",
+    "lon": 28.19364,
+    "lat": 43.04442,
+    "length_m": 103,
+    "width_m": 66,
+    "heading_deg": 73,
+    "peak_db": 19.6,
+    "pixels": 39,
+    "shore_km": 15.96
+   }
+  }
+ ]
+}
