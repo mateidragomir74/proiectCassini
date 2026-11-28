@@ -97,7 +97,8 @@ def test_report_shape_score_and_sorting(tmp_path):
     _tree(tmp_path)
     r = build_report("varna", IMO, days=90, now=NOW, root=tmp_path)
     assert set(r) == {"imo", "name", "mmsi", "audit_window_days", "window", "data_mode", "risk_score", "risk_tier",
-                      "coverage", "signals", "alerts", "passes", "radar_chips", "disclaimer"}
+                      "coverage", "gnss_interference_context", "signals", "alerts", "passes", "radar_chips",
+                     "disclaimer"}
     assert r["name"] == "SYNTH TANKER 99" and r["mmsi"] == MMSI and r["data_mode"] == "DEMO_SCENARIO"
     assert r["risk_score"] == 65 and r["risk_tier"] == "high"             # max alert in window, old 95 excluded
     assert [a["id"] for a in r["alerts"]] == ["a1", "a2"]

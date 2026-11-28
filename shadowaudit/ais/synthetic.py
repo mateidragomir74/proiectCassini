@@ -13,6 +13,12 @@ and its IMO number fails the check digit. The traffic is built around the real r
   - a few small fishing boats report positions where the radar sees nothing (too small to show)
   - one large vessel reports a position in open sea where the radar sees nothing
 
+With --jamming (off by default) a GNSS interference episode is planted as well: for 20 minutes, 40-70
+minutes before the pass, the reported positions of the vessels under way inside a 10 km disc on open sea are
+displaced by 2-6 km in a common direction (spoofing-like), then return to normal. The disc is picked
+around the persistent vessel when it is under way at that time (it is not on a pass where it has already
+switched its AIS off).
+
 What was planted is written to ground_truth.json next to the AIS files.
 
     python -m shadowaudit.ais.synthetic --scene <SCENE_ID>
@@ -52,7 +58,7 @@ def _iso(t: datetime) -> str:
 
 
 def generate(targets_geojson: Path, area, out: Path, seed: int = 7, n_dark: int = 3, sea=None,
-             persistent_role: str = "dark") -> dict:
+             persistent_role: str = "dark", jamming: bool = False) -> dict:
     """sea: optional lon/lat sea polygon; vessels then never report positions on land."""
     fc = json.loads(targets_geojson.read_text())
     meta = fc["properties"]
@@ -185,6 +191,9 @@ def generate(targets_geojson: Path, area, out: Path, seed: int = 7, n_dark: int 
     emit(m, px, py, 11.0, float(rng.uniform(0, 360)), 20)
     truth["no_return"] = m
 
+    if jamming:
+        truth["jamming"] = _plant_jamming(fixes, t0, rng_seed=seed + 1000, fwd=fwd, inv=inv, on_sea=on_sea)
+
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("fixes-*.csv"):
         old.unlink()
@@ -195,6 +204,65 @@ def generate(targets_geojson: Path, area, out: Path, seed: int = 7, n_dark: int 
     return truth
 
 
+JAM_RADIUS_KM = 10.0
+JAM_MIN_VESSELS = 4
+
+
+def _plant_jamming(fixes: list[dict], t0: datetime, rng_seed: int, fwd, inv, on_sea) -> dict:
+    """Displace the reported positions of vessels under way inside a disc for 20 min (in place).
+    Returns the ground-truth record; "mmsi" is empty and "planted" False when no suitable disc exists."""
+    rng = np.random.default_rng(rng_seed)
+    start = t0 - timedelta(minutes=70) + timedelta(minutes=float(rng.uniform(0, 10)))
+    end = start + timedelta(minutes=20)
+    mid = start + timedelta(minutes=10)
+    s_iso, e_iso, m_iso = _iso(start), _iso(end), _iso(mid)
+    by_vessel: dict[int, list[dict]] = {}
+    for f in fixes:
+        if s_iso <= f["t"] <= e_iso:
+            by_vessel.setdefault(f["mmsi"], []).append(f)
+    pos = {}                                       # vessel under way in the window -> (x, y) at mid time
+    for m, fs in by_vessel.items():
+        if min(f["sog_kn"] for f in fs) < 5.0:
+            continue
+        near = min(fs, key=lambda f: abs((datetime.fromisoformat(f["t"].rstrip("Z")) - mid).total_seconds()))
+        pos[m] = np.array(fwd(near["lon"], near["lat"]))
+    record = {"planted": False, "centre": None, "radius_km": JAM_RADIUS_KM, "start": s_iso, "end": e_iso, "mmsi": []}
+    if not pos:
+        record["note"] = "no vessel under way in the window"
+        return record
+    candidates = [m for m in pos if PERSISTENT_MMSI not in pos or np.hypot(*(pos[m] - pos[PERSISTENT_MMSI])) <= JAM_RADIUS_KM * 1000]
+    def members(c):
+        return [m for m in pos if np.hypot(*(pos[m] - c)) <= JAM_RADIUS_KM * 1000]
+    centre = max((pos[m] for m in candidates), key=lambda c: len(members(c)))
+    chosen = members(centre)
+    if PERSISTENT_MMSI not in pos:
+        record["note"] = f"persistent vessel {PERSISTENT_MMSI} not under way in the window; not included"
+    if len(chosen) < JAM_MIN_VESSELS:
+        record["note"] = (record.get("note", "") + f" only {len(chosen)} vessels under way inside the disc "
+                          f"(need {JAM_MIN_VESSELS}); nothing planted").strip()
+        return record
+    sizes = {m: float(rng.uniform(2.0, 6.0)) for m in chosen}
+    base = float(rng.uniform(0, 360))
+    for turn in range(36):                          # common bearing; first one that keeps every fix on sea
+        bearing = (base + 10 * turn) % 360
+        shifted = []
+        for m in chosen:
+            b = np.radians(bearing + rng.normal(0, 4))
+            d = np.array([np.sin(b), np.cos(b)]) * sizes[m] * 1000
+            for f in by_vessel[m]:
+                x, y = fwd(f["lon"], f["lat"])
+                shifted.append((f, x + d[0], y + d[1]))
+        if all(on_sea(x, y) for _, x, y in shifted):
+            for f, x, y in shifted:
+                f["lon"], f["lat"] = (round(v, 6) for v in inv(x, y))
+            record.update({"planted": True, "centre": [round(v, 5) for v in inv(*centre)],
+                           "mmsi": sorted(chosen), "bearing_deg": round(bearing),
+                           "displacement_km": {str(m): round(sizes[m], 1) for m in sorted(chosen)}})
+            return record
+    record["note"] = "no displacement direction keeps every vessel on sea; nothing planted"
+    return record
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--area", default="varna", choices=sorted(AREAS))
@@ -202,12 +270,14 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--persistent-role", choices=ROLES, default="dark",
                    help="role of the persistent demo vessel MMSI 900000999 in this pass")
+    p.add_argument("--jamming", action="store_true",
+                   help="plant a GNSS interference episode (displaced AIS positions) shortly before the pass")
     a = p.parse_args(argv)
     area = AREAS[a.area]
     targets = ROOT / "runs" / area.key / a.scene / "targets.geojson"
     out = ROOT / "data" / "synthetic_ais" / area.key / a.scene
     truth = generate(targets, area, out, a.seed, sea=sea_polygon(area, ROOT / "cache" / area.key),
-                     persistent_role=a.persistent_role)
+                     persistent_role=a.persistent_role, jamming=a.jamming)
     print(json.dumps(truth, indent=1))
 
 

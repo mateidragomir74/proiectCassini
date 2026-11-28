@@ -32,6 +32,8 @@ figcaption{font-size:11px;color:#51606f;word-break:break-all}
 .disc{margin-top:28px;padding:10px 12px;background:#eef1f5;border-left:4px solid #1b2430;font-size:13px}
 .credits{margin-top:14px;font-size:11px;color:#51606f}
 .muted{color:#51606f}
+tr.waived td{color:#8a94a0;background:#f6f7f9}tr.waived td.what,tr.waived td.pts{text-decoration:line-through}
+.waive-note{color:#5b3fa0;font-weight:600}
 @media print{body{background:#fff} main{border:0;margin:0;padding:0;max-width:none}
   h2,table,figure{break-inside:avoid} tr{break-inside:avoid} .badge,.tier,th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 """
@@ -72,11 +74,23 @@ def render_report_html(report: dict, root: Path = ROOT) -> str:
             what += ' <span class="muted">(planted)</span>'
         scene = e(s.get("sentinel1_scene_id") or "")
         tgt = f" / {e(s['target'])}" if s.get("target") else ""
-        rows.append(f"<tr><td>{e(s['timestamp_utc'] or '')}</td><td>{what}</td><td>{e(s['explanation'])}</td>"
-                    f"<td class='muted'>{_pos(s)}<br>{scene}{tgt}</td><td class='n'>+{s['weight']}</td></tr>")
+        waived = bool(s.get("waived"))
+        why = e(s["explanation"])
+        if waived:
+            why += " <span class='waive-note'>(not counted)</span>"
+        rows.append(f"<tr class='{'waived' if waived else ''}'><td>{e(s['timestamp_utc'] or '')}</td>"
+                    f"<td class='what'>{what}</td><td>{why}</td>"
+                    f"<td class='muted'>{_pos(s)}<br>{scene}{tgt}</td><td class='n pts'>+{s['weight']}</td></tr>")
     timeline = ("<table><tr><th>Time (UTC)</th><th>Indicator</th><th>Why it matters</th><th>Where / scene</th>"
                 "<th>Points</th></tr>" + "".join(rows) + "</table>") if rows else \
         "<p>No risk signals were recorded for this vessel in the audit window.</p>"
+
+    gc = report.get("gnss_interference_context") or {}
+    gnss = ""
+    if gc.get("transited_jamming_zone"):
+        gnss = ("<p class='waive-note'>GNSS interference: this vessel's position anomalies fell inside a zone where "
+                f"several vessels showed the same anomaly. {gc.get('false_positive_penalties_waived', 0)} penalty(ies) "
+                "waived (struck through below).</p>")
 
     prow = "".join(
         f"<tr><td>{e(p['acquired'] or '')}</td><td>{'yes' if p['seen_by_ais'] else 'no'}</td>"
@@ -108,6 +122,7 @@ Audit window {e(w['from'])} to {e(w['to'])} ({report['audit_window_days']} days)
 <p>{coverage}</p>
 {passes}
 <h2>Timeline of signals</h2>
+{gnss}
 {timeline}
 <h2>Radar crops</h2>
 {chips}

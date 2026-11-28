@@ -5,13 +5,16 @@
 
 The demo uses real Sentinel-1 passes over Varna with SYNTHETIC AIS. One synthetic vessel,
 SYNTH TANKER 99 (IMO fails the check digit), recurs on every pass: matched normally on some,
-switching its AIS off before the pass on others.
+switching its AIS off before the pass on others. The 2026-11-23 pass also has a planted GNSS interference
+episode (--jamming): five vessels, SYNTH TANKER 99 among them, report displaced positions for 20 minutes.
 """
 from __future__ import annotations
 
 import argparse
 import subprocess
 import sys
+
+JAMMED = {"20261123T041309"}   # scenes with a planted GNSS interference episode (SYNTH TANKER 99 is under way there)
 
 DEMO = [  # (scene, role of the persistent vessel)
     ("S1C_IW_GRDH_1SDV_20261111T041309_20261111T041334_010284_014898", "normal"),
@@ -34,7 +37,8 @@ def main(argv=None):
         for scene, _ in DEMO:                      # all detections first: fixed structures compare passes
             _run("shadowaudit.detect_pass", "--scene", scene)
         for scene, role in DEMO:
-            _run("shadowaudit.ais.synthetic", "--scene", scene, "--persistent-role", role)
+            jam = ["--jamming"] if any(k in scene for k in JAMMED) else []
+            _run("shadowaudit.ais.synthetic", "--scene", scene, "--persistent-role", role, *jam)
             _run("shadowaudit.match_pass", "--scene", scene, "--synthetic")
             _run("shadowaudit.score_pass", "--scene", scene, "--synthetic")
     _run("shadowaudit.site")

@@ -155,7 +155,12 @@ def _layers(run: Path, meta: dict, targets: list[dict], xref: dict | None, track
         links.append({"mmsi": s["mmsi"], "name": s.get("name"), "target": tid, "silent_min": s["silent_min"],
                       "from": [round(float(tr.lon[k]), 5), round(float(tr.lat[k]), 5)],
                       "to": [tpos[tid]["lon"], tpos[tid]["lat"]]})
-    return {"targets": out_targets, "ais": ais, "links": links, "alerts": _read_alerts(run)}
+    zones = []
+    try:
+        zones = json.loads((run / "interference.json").read_text()).get("zones", [])
+    except (OSError, ValueError):
+        pass
+    return {"targets": out_targets, "ais": ais, "links": links, "alerts": _read_alerts(run), "zones": zones}
 
 
 def _mode(xref: dict | None) -> tuple[str, str]:

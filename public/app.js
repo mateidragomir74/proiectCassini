@@ -47,9 +47,10 @@
     ais: L.layerGroup(),
     links: L.layerGroup(),
     infra: L.layerGroup(),
-    alerts: L.layerGroup()
+    alerts: L.layerGroup(),
+    zones: L.layerGroup()
   };
-  var pillState = { radar: true, targets: true, ais: true, links: true, infra: true };
+  var pillState = { radar: true, targets: true, ais: true, links: true, infra: true, zones: true };
   var pillButtons = {};
   var passes = [], current = null, infraLoaded = false, infraData = null;
 
@@ -61,7 +62,7 @@
       L.DomEvent.disableClickPropagation(box);
       [["radar", "Radar image", "#6b7c90"], ["targets", "Radar targets", COLORS.matched],
        ["ais", "AIS positions", "#3cc8e8"], ["links", "Suspect links", COLORS.suspect],
-       ["infra", "Infrastructure", "#8a5cd6"]].forEach(function (p) {
+       ["infra", "Infrastructure", "#8a5cd6"], ["zones", "GNSS interference", "#7b3fc4"]].forEach(function (p) {
         var b = el("button", "pill");
         b.type = "button";
         var dot = el("i");
@@ -91,6 +92,7 @@
     set(groups.ais, pillState.ais);
     set(groups.links, pillState.links);
     set(groups.infra, pillState.infra);
+    set(groups.zones, pillState.zones);
     set(groups.alerts, true);
     pillButtons.infra.disabled = !infraData;
   }
@@ -121,18 +123,20 @@
   function loadPass(p) {
     current = p;
     setBadge(p);
-    ["radar", "targets", "ais", "links", "alerts"].forEach(function (k) {
+    ["radar", "targets", "ais", "links", "alerts", "zones"].forEach(function (k) {
       var l = groups[k];
       if (l && map.hasLayer(l)) map.removeLayer(l);
     });
-    groups.targets.clearLayers(); groups.ais.clearLayers(); groups.links.clearLayers(); groups.alerts.clearLayers();
+    groups.targets.clearLayers(); groups.ais.clearLayers(); groups.links.clearLayers(); groups.alerts.clearLayers(); groups.zones.clearLayers();
     groups.radar = L.imageOverlay(DEMO + p.overlay, p.bounds, { opacity: 0.85 });
-    map.invalidateSize();
-    map.fitBounds(p.bounds, { padding: [10, 10] });
+    var fit = function () { map.invalidateSize(); map.fitBounds(p.bounds, { padding: [10, 10] }); };
+    fit();
+    setTimeout(fit, 250);   // again once the layout has settled (first load sizes the map late)
     applyLayers();
     return getJSON("passes/" + p.scene + "/layers.json").then(function (ly) {
       if (current !== p) return;
       drawLayers(ly);
+      drawZones(ly.zones);
       renderAlerts(ly.alerts || []);
       applyLayers();
     }).catch(function (e) {
@@ -168,6 +172,19 @@
       line.bindPopup("<b>" + esc(k.name || k.mmsi) + "</b><br>last AIS fix, " + esc(k.silent_min) + " min before the pass, to target " + esc(k.target));
       groups.links.addLayer(line);
       groups.links.addLayer(L.circleMarker([k.from[1], k.from[0]], { radius: 4, color: COLORS.suspect, weight: 2, fillColor: "#fff", fillOpacity: 1 }));
+    });
+  }
+
+  function hhmm(iso) { return new Date(iso).toISOString().slice(11, 16); }
+
+  function drawZones(zones) {
+    (zones || []).forEach(function (z) {
+      var c = L.circle([z.centre[1], z.centre[0]], {
+        radius: z.radius_km * 1000, color: "#7b3fc4", weight: 2, dashArray: "8 6", fillColor: "#7b3fc4", fillOpacity: 0.06
+      });
+      c.bindPopup("<b>GNSS interference zone</b>: " + esc(z.vessels.length) + " vessels, " + hhmm(z.start) + "-" +
+        hhmm(z.end) + " UTC, penalties waived");
+      groups.zones.addLayer(c);
     });
   }
 
@@ -280,6 +297,12 @@
         box.appendChild(el("div", "cov", "Coverage confidence: " + cv));
       }
 
+      var gc = r.gnss_interference_context;
+      if (gc && gc.transited_jamming_zone) {
+        box.appendChild(el("div", "cov interference", "GNSS interference: position anomalies of this vessel fell inside a jamming zone, " +
+          gc.false_positive_penalties_waived + " false-positive penalt" + (gc.false_positive_penalties_waived === 1 ? "y" : "ies") + " waived."));
+      }
+
       var tl = pick(r, ["timeline", "signals", "events"]) || [];
       if (tl.length) {
         box.appendChild(el("div", "level", "Signal timeline"));
@@ -292,6 +315,7 @@
           li.appendChild(document.createTextNode(String(text || "")));
           var pts = pick(s, ["weight", "points"]);
           if (pts != null) li.appendChild(document.createTextNode(" (+" + pts + ")"));
+          if (s.waived) li.classList.add("waived");
           ul.appendChild(li);
         });
         box.appendChild(ul);

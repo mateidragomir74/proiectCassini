@@ -80,3 +80,5 @@ body { display: flex; flex-direction: column; font: 14px/1.4 "Segoe UI", system-
   .panel { flex-basis: 300px; width: 300px; }
   .pass-info { display: none; }
 }
+.interference { border-color: #7b3fc4; color: #d9c8f5; }
+.timeline li.waived { color: var(--muted); text-decoration: line-through; }

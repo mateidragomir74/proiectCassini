@@ -20,13 +20,15 @@ figcaption{font-size:11px;color:#51606f;word-break:break-all}
 .disc{margin-top:28px;padding:10px 12px;background:#eef1f5;border-left:4px solid #1b2430;font-size:13px}
 .credits{margin-top:14px;font-size:11px;color:#51606f}
 .muted{color:#51606f}
+tr.waived td{color:#8a94a0;background:#f6f7f9}tr.waived td.what,tr.waived td.pts{text-decoration:line-through}
+.waive-note{color:#5b3fa0;font-weight:600}
 @media print{body{background:#fff} main{border:0;margin:0;padding:0;max-width:none}
   h2,table,figure{break-inside:avoid} tr{break-inside:avoid} .badge,.tier,th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head>
 <body><main>
 <h1>SYNTH CARGO 1124-17</h1>
 <p class="sub">IMO 9328676 &middot; MMSI 900032867 &middot;
-Audit window 2026-08-30T15:16:37Z to 2026-11-28T15:16:37Z (90 days)</p>
+Audit window 2026-08-30T15:25:08Z to 2026-11-28T15:25:08Z (90 days)</p>
 <div class="badge">DEMO SCENARIO &mdash; SIMULATED AIS. The vessel, its identity and its AIS messages are invented; the radar images are real Sentinel-1 data.</div>
 <h2>Risk score</h2>
 <div class="score"><b>0</b><span class="tier" style="background:#3b7d3b">low</span>
@@ -35,7 +37,8 @@ Audit window 2026-08-30T15:16:37Z to 2026-11-28T15:16:37Z (90 days)</p>
 <p>Present in 1 processed Sentinel-1 passes (by AIS, on radar or silent at the pass); on radar in 0; AIS silent at 0. Coverage confidence: <b>LOW</b>.</p>
 <table><tr><th>Pass (UTC)</th><th>AIS position at pass</th><th>Matched on radar</th><th>AIS silent</th></tr><tr><td>2026-11-11T04:13:22.110186+00:00</td><td>no</td><td>no</td><td>no</td></tr><tr><td>2026-11-17T04:13:35.006215+00:00</td><td>no</td><td>no</td><td>no</td></tr><tr><td>2026-11-23T04:13:21.980287+00:00</td><td>no</td><td>no</td><td>no</td></tr><tr><td>2026-11-24T15:59:44.850656+00:00</td><td>yes</td><td>no</td><td>no</td></tr></table>
 <h2>Timeline of signals</h2>
-<table><tr><th>Time (UTC)</th><th>Indicator</th><th>Why it matters</th><th>Where / scene</th><th>Points</th></tr><tr><td>2026-11-24T15:59:44Z</td><td>ais no radar return <span class="muted">(planted)</span></td><td>AIS places a 190 m vessel in open water at image time but the radar shows nothing there</td><td class='muted'>43.1114, 28.6983<br>S1C_IW_GRDH_1SDV_20261124T155932_20261124T155957_010481_014F2A</td><td class='n'>+20</td></tr></table>
+
+<table><tr><th>Time (UTC)</th><th>Indicator</th><th>Why it matters</th><th>Where / scene</th><th>Points</th></tr><tr class=''><td>2026-11-24T15:59:44Z</td><td class='what'>ais no radar return <span class="muted">(planted)</span></td><td>AIS places a 190 m vessel in open water at image time but the radar shows nothing there</td><td class='muted'>43.1114, 28.6983<br>S1C_IW_GRDH_1SDV_20261124T155932_20261124T155957_010481_014F2A</td><td class='n pts'>+20</td></tr></table>
 <h2>Radar crops</h2>
 <p>No radar crops available.</p>
 <div class="disc">Behavioural and physical risk indicators for compliance prioritisation; not a legal determination.</div>

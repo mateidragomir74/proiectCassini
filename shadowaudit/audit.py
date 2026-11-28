@@ -74,8 +74,12 @@ def _signals(events: list[dict], alerts: list[dict]) -> list[dict]:
         except Exception:
             text = None
         text = text or next(iter(why.get(e["type"], [])), None) or _TEXT.get(e["type"], e["type"].replace("_", " "))
+        waived = (e.get("detail") or {}).get("waived_by_zone")
         s = {"type": e["type"], "injected": bool(e.get("injected")), "timestamp_utc": e.get("time"),
-             "weight": e.get("points", ev.POINTS.get(e["type"], 0))}
+             "weight": 0 if waived else e.get("points", ev.POINTS.get(e["type"], 0))}
+        if waived:
+            s["waived"] = True
+            s["waived_by_zone"] = waived
         if radar:
             s["sentinel1_scene_id"] = e["scene"]
         s["target"] = e.get("target")
@@ -83,6 +87,14 @@ def _signals(events: list[dict], alerts: list[dict]) -> list[dict]:
         s["explanation"] = text
         out.append(s)
     return out
+
+
+def _interference_context(events: list[dict]) -> dict:
+    """Penalties waived because the vessel's anomalies fell inside a GNSS interference zone.
+    One penalty = one indicator type waived in one zone."""
+    waived = {(e["type"], e["detail"]["waived_by_zone"]) for e in events
+              if (e.get("detail") or {}).get("waived_by_zone")}
+    return {"transited_jamming_zone": bool(waived), "false_positive_penalties_waived": len(waived)}
 
 
 def _chip_gray(area, root: Path, scene: str, sea, cache: dict):
@@ -188,6 +200,7 @@ def _assemble(area_key: str, imo: str, mmsi: int, days: int, now: datetime, root
                      "seen_on_radar": sum(p["on_radar"] for p in in_scene),
                      "ais_silent_at_pass": sum(p["silent"] for p in in_scene),
                      "coverage_confidence": _confidence(n_in)},
+        "gnss_interference_context": _interference_context(events),
         "signals": signals,
         "alerts": alerts,
         "passes": presence,

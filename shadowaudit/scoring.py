@@ -5,6 +5,10 @@ build_alerts      group events per subject, add context factors, score, explain
 
 Each event type counts once per alert (its points are not multiplied when it repeats); repeats are
 mentioned in the explanation. Context factors: near_infrastructure, correlated_vessel.
+
+GNSS interference: position_jump / speed_inconsistency events that fall inside an interference zone
+(several vessels with the same anomaly in one place and time, see interference.py) are kept but marked
+detail["waived_by_zone"]; their factor stays in the alert with 0 points and says why.
 """
 from __future__ import annotations
 
@@ -17,6 +21,7 @@ import numpy as np
 from .ais.store import load_tracks
 from .events import POINTS, SCORE_MAX, ALERT_MIN, level_for, make_event
 from .infra import nearest_infrastructure
+from .interference import ZONE_TYPES, find_zones, in_zone
 from .rules import RuleSettings, build_context, run_rules, _km
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -94,7 +99,21 @@ def events_for_pass(run_dir: Path, ais_folder: Path, area, settings: RuleSetting
     settings = settings or RuleSettings()
     events = radar_events(xref, targets, scene, ctx.coverage, mode, synthetic, settings.coverage_reach_cells)
     events += run_rules(tracks, ctx, settings)
-    return sorted(events, key=lambda e: (e["time"], e["id"]))
+    events = sorted(events, key=lambda e: (e["time"], e["id"]))
+    apply_interference(events)
+    return events
+
+
+def apply_interference(events: list[dict]) -> list[dict]:
+    """Find GNSS interference zones in `events` and mark the zone-type events inside one as waived
+    (detail["waived_by_zone"] = zone id). Returns the zones. Safe to call twice."""
+    zones = find_zones(events)
+    for e in events:
+        z = in_zone(e, zones) if e["type"] in ZONE_TYPES else None
+        if z:
+            e["detail"].update({"waived_by_zone": z["id"], "zone_vessels": len(z["vessels"]),
+                                "zone_radius_km": z["radius_km"]})
+    return zones
 
 
 # ---- alerts ----------------------------------------------------------------------------------
@@ -104,6 +123,15 @@ def _hhmm(t: str) -> str:
 
 
 def _why(typ: str, evs: list[dict]) -> str:
+    text = _why_plain(typ, evs)
+    d = evs[0]["detail"]
+    if d.get("waived_by_zone"):
+        text += (f"; waived: {d.get('zone_vessels', '?')} vessels showed the same anomaly within "
+                 f"{d.get('zone_radius_km', '?')} km (GNSS interference zone)")
+    return text
+
+
+def _why_plain(typ: str, evs: list[dict]) -> str:
     e, d = evs[0], evs[0]["detail"]
     more = f" (first of {len(evs)} occurrences)" if len(evs) > 1 else ""
     if typ == "ais_gap":
@@ -137,21 +165,34 @@ def _why(typ: str, evs: list[dict]) -> str:
 
 def _alert(subject: str, evs: list[dict]) -> dict:
     evs = sorted(evs, key=lambda e: e["time"])
-    strongest = max(evs, key=lambda e: e["points"])
+    live = [e for e in evs if not e["detail"].get("waived_by_zone")]
+    strongest = max(live or evs, key=lambda e: e["points"])
     ident = next((e for e in evs if e["mmsi"] is not None), evs[0])
     by_type: dict[str, list[dict]] = {}
     for e in evs:
         by_type.setdefault(e["type"], []).append(e)
-    factors = [{"type": t, "points": POINTS[t], "why": _why(t, es)}
-               for t, es in sorted(by_type.items(), key=lambda kv: -POINTS[kv[0]])]
-    return {
+    factors = []
+    for t, es in by_type.items():
+        scoring = [e for e in es if not e["detail"].get("waived_by_zone")]
+        if scoring:
+            factors.append({"type": t, "points": POINTS[t], "why": _why(t, scoring)})
+        else:
+            factors.append({"type": t, "points": 0, "why": _why(t, es), "waived": True,
+                            "zone": es[0]["detail"]["waived_by_zone"]})
+    factors.sort(key=lambda f: -f["points"])
+    n_waived = sum(1 for f in factors if f.get("waived"))
+    a = {
         "id": f"alert:{subject}:{evs[0]['time']}", "subject": subject, "layer": evs[0]["layer"],
         "mmsi": ident["mmsi"], "imo": ident["imo"], "name": ident["name"],
         "first_time": evs[0]["time"], "last_time": evs[-1]["time"],
         "lon": strongest["lon"], "lat": strongest["lat"], "events": [e["id"] for e in evs],
         "factors": factors, "injected": any(e["injected"] for e in evs), "data_mode": evs[0]["data_mode"],
-        "_events": evs,
+        "_events": evs, "_scoring": bool(live),
     }
+    if evs[0]["layer"] == "vessel":
+        a["gnss_interference_context"] = {"transited_jamming_zone": n_waived > 0,
+                                          "false_positive_penalties_waived": n_waived}
+    return a
 
 
 def _finish(a: dict) -> dict:
@@ -180,6 +221,9 @@ def build_alerts(events: list[dict], infra: list[dict] | None = None) -> list[di
 
     # context: infrastructure (any event of the alert near a feature), then correlated vessels
     for a in alerts:
+        if not a["_scoring"]:
+            a["_near"] = None
+            continue                       # everything in it was waived: no context points either
         near = min((nearest_infrastructure(e["lon"], e["lat"], infra or []) for e in a["_events"]),
                    key=lambda r: r[0])
         a["_near"] = near
@@ -188,9 +232,9 @@ def build_alerts(events: list[dict], infra: list[dict] | None = None) -> list[di
                                  "why": f"Within {near[0]:.1f} km of the {near[2]} {near[1]}"})
     pad = timedelta(minutes=CORRELATED_PAD_MIN)
     for a in alerts:
-        if a["layer"] != "vessel":
+        if a["layer"] != "vessel" or not a["_scoring"]:
             continue                       # correlation is between identified vessels only
-        others = [b for b in alerts if b is not a and b["subject"] != a["subject"] and b["layer"] == "vessel"
+        others = [b for b in alerts if b is not a and b["subject"] != a["subject"] and b["layer"] == "vessel" and b["_scoring"]
                   and float(_km(a["lon"], a["lat"], b["lon"], b["lat"])) <= CORRELATED_KM
                   and _parse(a["first_time"]) - pad <= _parse(b["last_time"]) + pad
                   and _parse(b["first_time"]) - pad <= _parse(a["last_time"]) + pad]
@@ -202,7 +246,7 @@ def build_alerts(events: list[dict], infra: list[dict] | None = None) -> list[di
                                  "why": f"{who} raised its own alert {d:.1f} km away at an overlapping time"})
     for a in alerts:
         _finish(a)
-        del a["_events"], a["_near"]
+        del a["_events"], a["_near"], a["_scoring"]
     return sorted(alerts, key=lambda a: (-a["score"], a["subject"]))
 
 
