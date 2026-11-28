@@ -9,3 +9,4 @@ pillow>=10.0
 requests>=2.31
 pytest>=8.0
 websockets>=13
+scikit-learn>=1.5
