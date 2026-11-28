@@ -174,6 +174,11 @@ def export(area_key: str = "varna", out_dir: Path | None = None, root: Path | No
     root = Path(root) if root else ROOT
     out = Path(out_dir) if out_dir else root / "public" / "demo"
     area = AREAS[area_key]
+    if not any((root / "runs" / area_key).glob("*/targets.geojson")):
+        # A fresh clone has no processed passes: exporting would replace the committed demo
+        # (which the live site serves) with an empty one. Build the demo first.
+        raise SystemExit(f"no processed passes in runs/{area_key}/: run `python -m shadowaudit.build_demo` "
+                         "first (the committed public/demo was left unchanged)")
     out.mkdir(parents=True, exist_ok=True)
     sea = sea_mask(area, root / "cache" / area_key)
 
