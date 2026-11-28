@@ -629,7 +629,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     help="comma-separated packages to build (e.g. 14th); default: all")
     ap.add_argument("--allowed-types", default=None,
                     help="comma-separated GFW types; default: measured on all listed vessels "
-                         f"(types covering >= {DEFAULT_TYPE_COVERAGE:.0%})")
+                         f"(types covering >= {DEFAULT_TYPE_COVERAGE:.0%}".replace("%", "%%") + ")")
     ap.add_argument("--controls-per-positive", type=int, default=DEFAULT_CONTROLS_PER_POSITIVE)
     ap.add_argument("--window", type=int, default=F.DEFAULT_WINDOW_DAYS)
     ap.add_argument("--max-requests", type=int, default=DEFAULT_MAX_REQUESTS)
