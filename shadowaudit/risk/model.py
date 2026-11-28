@@ -1,4 +1,5 @@
-"""Risk model: logistic regression on standardised behaviour features, plus a gap-rate baseline.
+"""Risk model: logistic regression on standardised behaviour features, plus a baseline that ranks
+by the worldwide AIS-gap rate (the in-region gap count is zero for every real vessel probed).
 
 Everything here is fitted on the TRAIN cohorts only. Prediction runs from the stored numbers
 (numpy), so a model loaded from JSON scores exactly like the one that was fitted. No pickle.
@@ -20,7 +21,7 @@ from .features import MODEL_FEATURES, SHARE_FEATURES, FeatureResult
 
 DEFAULT_C = 1.0  # provisional
 RANDOM_STATE = 0
-BASELINE_FEATURE = "gaps_per30"
+BASELINE_FEATURE = "gaps_world_per30"
 BOOSTING_MARGIN = 0.05  # boosting replaces logistic only if validation AP is this much higher
 SCHEMA = "shadowaudit.risk.model/1"
 
@@ -130,7 +131,8 @@ def fit(X: np.ndarray, y: np.ndarray, *, C: float = DEFAULT_C, random_state: int
 
 
 def compare_boosting(X: np.ndarray, y: np.ndarray, *, C: float = DEFAULT_C,
-                     random_state: int = RANDOM_STATE, val_fraction: float = 0.25) -> dict:
+                     random_state: int = RANDOM_STATE, val_fraction: float = 0.25,
+                     names: Sequence[str] = MODEL_FEATURES) -> dict:
     """Train-time comparison only: logistic vs HistGradientBoosting on a stratified validation
     split carved out of TRAIN. Never looks at test. Boosting cannot be saved without pickle and
     has no coefficients to explain, so even when it wins the saved model stays logistic and the
@@ -147,11 +149,11 @@ def compare_boosting(X: np.ndarray, y: np.ndarray, *, C: float = DEFAULT_C,
                                       random_state=random_state)
     if len(set(yb.tolist())) < 2 or len(set(ya.tolist())) < 2:
         return {"skipped": "validation split lacks a class"}
-    lr = fit(Xa, ya, C=C, random_state=random_state)
+    lr = fit(Xa, ya, C=C, random_state=random_state, names=names)
     ap_lr = float(average_precision_score(yb, lr.decision(Xb)))
     hgb = HistGradientBoostingClassifier(random_state=random_state, class_weight="balanced")
-    hgb.fit(transform(Xa), ya)
-    ap_hgb = float(average_precision_score(yb, hgb.predict_proba(transform(Xb))[:, 1]))
+    hgb.fit(transform(Xa, names), ya)
+    ap_hgb = float(average_precision_score(yb, hgb.predict_proba(transform(Xb, names))[:, 1]))
     return {"val_ap_logistic": ap_lr, "val_ap_boosting": ap_hgb, "margin": BOOSTING_MARGIN,
             "boosting_wins_clearly": ap_hgb >= ap_lr + BOOSTING_MARGIN,
             "saved_model": "logistic", "n_val": int(len(yb))}
@@ -173,6 +175,16 @@ _TEXT = {
     "port_visits_per30": "{n_port_visits} port visits in {window} days",
     "port_visits_ru_per30": "{n_port_visits_ru} of {n_port_visits} port visits in Russian ports",
     "share_port_visits_ru": "{n_port_visits_ru} of {n_port_visits} port visits in Russian ports",
+    "gaps_world_per30": "{n_gaps_world} AIS gaps anywhere in the world, {gap_hours_world:.0f} h "
+                        "in total, in {window} days",
+    "gap_hours_world_per30": "{n_gaps_world} AIS gaps anywhere in the world, "
+                             "{gap_hours_world:.0f} h in total, in {window} days",
+    "loitering_world_per30": "{n_loitering_world} loitering events anywhere in the world, "
+                             "{loitering_hours_world:.0f} h in total, in {window} days",
+    "loitering_hours_world_per30": "{n_loitering_world} loitering events anywhere in the world, "
+                                   "{loitering_hours_world:.0f} h in total, in {window} days",
+    "port_visits_ru_world_per30": "{n_port_visits_ru_world} of {n_port_visits_world} port visits "
+                                  "worldwide in Russian ports, in {window} days",
     "n_identities": "{n_identities} AIS identities seen up to the as-of date",
     "n_flags": "{n_flags} flags seen up to the as-of date",
     "n_names": "{n_names} names seen up to the as-of date",
@@ -195,7 +207,8 @@ def explain(model: RiskModel, fr: FeatureResult, top: int = 3) -> dict:
         reasons.append({"feature": name, "contribution": round(c, 3), "text": text})
     return {
         "reasons": reasons,
-        "basis": {"ais_days": round(fr.ais_days, 1), "events_used": len(fr.event_ids),
+        "basis": {"ais_days": round(fr.ais_days, 1), "event_days": fr.event_days,
+                  "events_used": len(fr.event_ids),
                   "radar_passes": fr.radar_passes, "window_days": fr.window_days,
                   "asof": fr.asof.strftime("%Y-%m-%d")},
     }

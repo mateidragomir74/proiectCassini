@@ -57,10 +57,12 @@ def test_every_used_event_is_inside_window_before_cutoff():
         asof = F.as_instant(cutoff) - timedelta(weeks=weeks)
         fr = F.build(F.window_events(evs, asof, 180), full_ais(), asof)
         assert fr.event_ids, "test needs some used events"
-        for i in fr.event_ids:
+        n_region = 0
+        for i in fr.event_ids:  # worldwide features use events outside the box too
             e = by_id[i]
             assert e.end <= asof and e.start >= asof - timedelta(days=180)
-            assert F.in_region(e)
+            n_region += F.in_region(e)
+        assert n_region == fr.n_events_in_region
 
 
 def test_region_filter():
@@ -70,8 +72,40 @@ def test_region_filter():
            ev("azov", "loitering", CUT - timedelta(days=9), CUT - timedelta(days=8),
               pos=(46.5, 36.5))]
     fr = F.build(F.window_events(evs, CUT), full_ais(), CUT)
-    assert sorted(fr.event_ids) == ["azov", "sea"]
-    assert fr.raw["n_gaps"] == 1 and fr.n_events_in_region == 2
+    assert sorted(fr.event_ids) == ["azov", "med", "nopos", "sea"]  # every event used
+    assert fr.raw["n_gaps"] == 1 and fr.n_events_in_region == 2  # in-region features: box only
+    assert fr.raw["n_gaps_world"] == 3 and fr.raw["n_loitering_world"] == 1
+
+
+def test_worldwide_features_same_window_and_no_future():
+    evs = [ev("g-med", "gap", CUT - timedelta(days=20), CUT - timedelta(days=19), pos=OUTSIDE,
+              duration=30.0),
+           ev("g-old", "gap", CUT - timedelta(days=200), CUT - timedelta(days=199), pos=OUTSIDE),
+           ev("g-straddle", "gap", CUT - timedelta(hours=10), CUT + timedelta(hours=10),
+              pos=OUTSIDE),
+           ev("l-med", "loitering", CUT - timedelta(days=30), CUT - timedelta(days=29),
+              pos=OUTSIDE, duration=6.0),
+           ev("p-ru", "port_visit", CUT - timedelta(days=40), CUT - timedelta(days=39),
+              pos=OUTSIDE, port_flag="RUS"),
+           ev("p-sea", "port_visit", CUT - timedelta(days=50), CUT - timedelta(days=49),
+              pos=IN_SEA, port_flag="RUS"),
+           ev("p-tr", "port_visit", CUT - timedelta(days=60), CUT - timedelta(days=59),
+              pos=OUTSIDE, port_flag="TUR")]
+    fr = F.build(F.window_events(evs, CUT), full_ais(), CUT)
+    r = fr.raw
+    assert (r["n_gaps"], r["n_gaps_world"], r["gap_hours_world"]) == (0, 1, 30.0)
+    assert (r["n_loitering_world"], r["loitering_hours_world"]) == (1, 6.0)
+    assert (r["n_port_visits_world"], r["n_port_visits_ru_world"]) == (3, 2)
+    assert (r["n_port_visits"], r["n_port_visits_ru"]) == (1, 1)
+    assert fr.inputs["gaps_world_per30"] == pytest.approx(1 * 30 / 180)
+    assert fr.inputs["port_visits_ru_world_per30"] == pytest.approx(2 * 30 / 180)
+    assert set(fr.event_ids) == {"g-med", "l-med", "p-ru", "p-sea", "p-tr"}
+    assert "g-old" not in fr.event_ids and "g-straddle" not in fr.event_ids
+    assert fr.event_days == 10  # 5 one-day events over two days each
+    assert set(F.MODEL_FEATURES) >= {"gaps_world_per30", "gap_hours_world_per30",
+                                     "loitering_world_per30", "loitering_hours_world_per30",
+                                     "port_visits_ru_world_per30"}
+    assert "encounters_per30" not in F.MODEL_FEATURES
 
 
 def test_identity_history_only_up_to_cutoff():

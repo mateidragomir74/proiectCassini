@@ -54,11 +54,31 @@ def test_parse_identities_multi_and_filter():
     assert len(gfw.parse_identities(data)) == 3  # unfiltered keeps the lookalike
 
 
-def test_parse_gap_and_fallbacks():
+def test_parse_gap_real_shape():
     a, b = gfw.parse_events(load("events_gap.json"))
     assert a.kind == "gap" and a.intentional is True and a.duration_h == 40.0
     assert a.distance_from_shore_km == 310.2 and a.lat == 10.5 and a.vessel_id == "synth-vessel-0001-b"
-    assert b.intentional is None and b.duration_h == 18.0 and b.distance_from_shore_km is None
+    # the real sub-object carries numbers as strings: parsed to floats
+    assert a.detail["distanceKm"] == 55.5 and a.detail["impliedSpeedKnots"] == 0.75
+    assert a.detail["positions12HoursBeforeSat"] == 16.0
+    assert a.detail["positionsPerDaySatReception"] == 348.6
+    assert a.detail["offPosition"] == {"lat": 10.5, "lon": -20.25}
+    # no durationHours -> end - start; an unparsable string stays as it is
+    assert b.intentional is False and b.duration_h == 18.0 and b.distance_from_shore_km is None
+    assert b.detail["distanceKm"] == "not-a-number"
+
+
+def test_parse_identities_type_by_year_and_registry_imo():
+    ids = {i.vessel_id: i for i in gfw.parse_identities(load("vessels_by_id.json"))}
+    b = ids["synth-vessel-0001-b"]
+    assert b.imo == "9000016"  # no self-reported IMO: the single registry IMO is used
+    assert b.shiptype == "CARGO"  # latest informative type
+    assert b.shiptype_at(2022) == "OTHER_NON_FISHING"
+    assert b.shiptype_at(2024) == "OTHER_NON_FISHING"  # INACTIVE loses to the nearest real type
+    assert b.shiptype_at(2025) == "CARGO"
+    assert ("INACTIVE", 2024, 2024) in b.shiptypes
+    assert gfw.vessel_type([ids["synth-vessel-0001-a"], b], 2022) == "OTHER_NON_FISHING"
+    assert ids["synth-vessel-0003-a"].imo == "9000030"
 
 
 def test_parse_loitering_port_encounter():
@@ -173,3 +193,60 @@ def test_token_never_leaks(tmp_path):
 def test_attribution_and_docstring():
     assert gfw.ATTRIBUTION == "Powered by Global Fishing Watch"
     assert "CC BY-NC 4.0" in gfw.__doc__
+
+
+def test_identities_by_vessel_id_batched(tmp_path):
+    s = FakeSession(Resp(200, load("vessels_by_id.json")))
+    c = client(tmp_path, s)
+    ids = c.identities_by_vessel_id([f"v{i}" for i in range(60)] + ["v0"])
+    assert len(s.calls) == 2  # 60 distinct ids, 50 per call
+    url, params, _ = s.calls[0]
+    assert url.endswith("/v3/vessels") and params["datasets[0]"] == gfw.IDENTITY_DATASET
+    assert params["ids[0]"] == "v0" and "ids[49]" in params and "ids[50]" not in params
+    assert sorted(i.vessel_id for i in ids) == ["synth-vessel-0001-a", "synth-vessel-0001-b",
+                                                "synth-vessel-0003-a"]
+
+
+class PostSession(FakeSession):
+    def post(self, url, params=None, headers=None, json=None, timeout=None):
+        self.calls.append((url, dict(params), headers, json))
+        return self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
+
+
+def test_presence_report_post_parse_and_cache(tmp_path):
+    s = PostSession(Resp(200, load("presence_report.json")))
+    c = client(tmp_path, s)
+    geom = {"type": "Polygon", "coordinates": [[[27, 40.9], [42, 40.9], [42, 47.4], [27, 40.9]]]}
+    rows = c.presence_report(geom, "2024-03-01", "2024-03-08")
+    assert [r.imo for r in rows] == ["9000016", "", "9000030"]
+    assert rows[0].vessel_type == "OTHER_NON_FISHING" and rows[0].hours == 28.0
+    assert rows[0].vessel_id == "synth-vessel-0001-a" and rows[0].entry.tzinfo is not None
+    url, params, headers, body = s.calls[0]
+    assert url.endswith("/v3/4wings/report") and body == {"geojson": geom}
+    assert params["datasets[0]"] == "public-global-presence:latest"
+    assert params["date-range"] == "2024-03-01,2024-03-08" and params["group-by"] == "VESSEL_ID"
+    assert params["format"] == "JSON"
+    # cached by method + params + body: same call is free, another polygon is not
+    c.presence_report(geom, "2024-03-01", "2024-03-08")
+    assert len(s.calls) == 1 and c.cache_hits == 1
+    c.presence_report({**geom, "coordinates": [[[28, 41], [29, 41], [29, 42], [28, 41]]]},
+                      "2024-03-01", "2024-03-08")
+    assert len(s.calls) == 2
+
+
+def test_post_201_accepted_and_get_key_unchanged(tmp_path):
+    s = PostSession(Resp(201, {"entries": []}))
+    assert client(tmp_path, s)._post("/events", [], {"x": 1}) == {"entries": []}
+    import hashlib
+    old = hashlib.sha256("GET\n/p\na=1&b=2".encode()).hexdigest()
+    assert GFW._key("/p", [("b", "2"), ("a", "1")]) == old  # old cache files still hit
+
+
+def test_fixture_presence_and_vessels_are_synthetic():
+    for name in ("presence_report.json", "vessels_by_id.json", "events_gap.json"):
+        text = (FIX / name).read_text(encoding="utf-8")
+        import re
+        for num in re.findall(r'"imo": "(\d{7})"', text):
+            assert not imo_mod.is_valid(num), (name, num)
+        for mmsi in re.findall(r'"(?:mmsi|ssvid)": "(\d+)"', text):
+            assert mmsi.startswith("900"), (name, mmsi)

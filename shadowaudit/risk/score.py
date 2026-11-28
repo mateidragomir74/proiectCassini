@@ -38,7 +38,8 @@ def score_vessel(mdl: M.RiskModel, identities, events, asof, *,
     t = F.as_instant(asof)
     fr = F.build(F.window_events(events, t, window_days), identities, t, window_days,
                  min_ais_days)
-    basis = {"ais_days": round(fr.ais_days, 1), "events_used": len(fr.event_ids),
+    basis = {"ais_days": round(fr.ais_days, 1), "event_days": fr.event_days,
+             "events_used": len(fr.event_ids),
              "radar_passes": fr.radar_passes, "window_days": window_days,
              "asof": t.strftime("%Y-%m-%d")}
     if fr.n_events_in_region == 0:
@@ -98,7 +99,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         try:
             g = GFW()
             ids = g.search_imo(imo)
-            evs = g.events([i.vessel_id for i in ids], lo, asof) if ids else []
+            evs = (g.events([i.vessel_id for i in ids], lo, asof, D.DEFAULT_KINDS)
+                   if ids else [])
         except GFWError as exc:
             print(f"ERROR: {exc}")
             return 2
@@ -114,7 +116,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  - {r['text']}")
     if "basis" in res:
         b = res["basis"]
-        print(f"Basis: {b['ais_days']} AIS days, {b['events_used']} events used, "
+        print(f"Basis: {b['ais_days']} AIS days (upper bound), {b['event_days']} days with "
+              f"an event, {b['events_used']} events used, "
               f"{b['radar_passes']} radar passes, window {b['window_days']} days")
     print(ATTRIBUTION)
     return 0

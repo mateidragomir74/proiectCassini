@@ -152,3 +152,33 @@ def test_empty_test_side_does_not_crash(tmp_path):
     assert rep["metrics"]["test"]["model"]["pr_auc"] is None
     assert rep["early_warning"]["model"]["n_positives"] == 0
     assert "Cohorts" in (tmp_path / "o" / "report.md").read_text(encoding="utf-8")
+
+
+def test_drop_constant_keeps_baseline():
+    X = np.array([[0.0, 1.0, 0.0], [0.0, 2.0, 0.0]])
+    kept, dropped = T.drop_constant(X, ["a", "b", M.BASELINE_FEATURE])
+    assert kept == ["b", M.BASELINE_FEATURE] and dropped == ["a"]
+
+
+def test_zero_in_region_gaps_are_dropped_at_fit(tmp_path):
+    """Real data: GFW gaps never fall in the Black Sea box. Move every synthetic gap outside it;
+    the in-region gap columns must leave the model automatically and be listed in the report."""
+    from dataclasses import replace
+    from test_risk_synth import OUTSIDE
+    ds, recs = synth_dataset(tmp_path)
+    for r in recs:
+        r.events = [replace(e, lat=OUTSIDE[0], lon=OUTSIDE[1]) if e.kind == "gap" else e
+                    for e in r.events]
+    manifest, _ = D.load_dataset(ds)
+    manifest.pop("files")
+    D.save_records(ds, recs, manifest)
+    code, rep = T.run(ds, tmp_path / "out", n_boot=20)
+    assert code in (0, 3)
+    for n in ("gaps_per30", "gap_hours_per30", "gaps_intentional_per30", "max_gap_hours"):
+        assert n in rep["features_dropped_zero_variance"]
+        assert n not in rep["features_used"]
+    assert "gaps_world_per30" in rep["features_used"]
+    m = M.RiskModel.load(tmp_path / "out" / "model.json")
+    assert m.feature_names == rep["features_used"]
+    assert m.baseline_feature == "gaps_world_per30"
+    assert "zero variance" in (tmp_path / "out" / "report.md").read_text(encoding="utf-8")

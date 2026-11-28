@@ -7,7 +7,8 @@ window + 26 weeks before its cutoff, and reports: how many resolve, their GFW sh
 events per kind (total and in the Black Sea box), how many have >=1 in-region event, and how
 many requests were used. Writes runs/risk/probe.json.
 
-UNTESTED AGAINST THE REAL GFW API: tested only with a fake client.
+Run against the real GFW API on 2026-11-28 (runs/risk/probe.json); offline tests use a fake
+client. Counts only events inside [cutoff - window - 26 weeks, cutoff].
 """
 from __future__ import annotations
 
@@ -62,7 +63,8 @@ def probe(client, csv_path: Path | str, n: int = 20, *,
             types = sorted({i.shiptype or "None" for i in ids})
             shiptypes.update(types)
             start, end = D.fetch_range(L.cutoff, window_days, lookback_weeks)
-            evs = client.events([i.vessel_id for i in ids], start, end, ALL_KINDS)
+            evs = D.keep_window(client.events([i.vessel_id for i in ids], start, end, ALL_KINDS),
+                                start, end)  # GFW returns overlapping events: drop post-cutoff
             reg = [e for e in evs if F.in_region(e)]
             kinds_total.update(e.kind for e in evs)
             kinds_region.update(e.kind for e in reg)

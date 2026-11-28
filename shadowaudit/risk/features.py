@@ -6,8 +6,14 @@ contains the future. ``build`` refuses (``FutureDataError``) any input event tha
 unless the caller passed the events through ``window_events`` first. Identity history counts
 only records first seen on or before T.
 
-Region rule: only events whose position lies in ``REGION_BBOX`` (Black Sea incl. Sea of Azov,
-a provisional box) count, identically for sanctioned vessels and comparison vessels.
+Region rule: the in-region features use only events whose position lies in ``REGION_BBOX``
+(Black Sea incl. Sea of Azov, a provisional box), identically for sanctioned vessels and
+comparison vessels. A vessel needs >= 1 in-region event to be scored (``n_events_in_region``).
+
+Worldwide features (``*_world*``) use every event of the same vessel in the same pre-cutoff
+window, wherever it happened. Reason: GFW only flags AIS gaps of >= 12 h that start >= 50
+nautical miles from shore, which the Black Sea box almost never allows, so the in-region gap
+features are all zero on real data (probe of 20 listed vessels, 2026-11-28).
 
 Radar features (``ais_no_radar_return`` from ``shadowaudit/xref.py``) are NOT included: there
 are no real processed Sentinel-1 passes to attach. ``radar_passes`` is always 0 (hook).
@@ -29,17 +35,24 @@ RU_FLAG = "RUS"
 RATE_DAYS = 30.0  # counts are normalised per 30 AIS days
 
 # Inputs of the model (log1p is applied in model.py to every name except the shares).
+# Columns with zero variance on the TRAIN rows are dropped at fit time (train.py) and listed in
+# the report. ``encounters_per30`` is computed but is not a model input: GFW returned no
+# encounter for the listed vessels we sampled (see research/10-scor-ai.md).
 MODEL_FEATURES = (
     "gaps_per30", "gap_hours_per30", "gaps_intentional_per30", "max_gap_hours",
-    "loitering_per30", "loitering_hours_per30", "encounters_per30",
+    "loitering_per30", "loitering_hours_per30",
     "port_visits_per30", "port_visits_ru_per30", "share_port_visits_ru",
+    "gaps_world_per30", "gap_hours_world_per30", "loitering_world_per30",
+    "loitering_hours_world_per30", "port_visits_ru_world_per30",
     "n_identities", "n_flags", "n_names",
 )
 SHARE_FEATURES = ("share_port_visits_ru",)
 RAW_COUNTS = (
     "n_gaps", "gap_hours", "n_gaps_intentional", "max_gap_hours", "n_loitering",
     "loitering_hours", "n_encounters", "n_port_visits", "n_port_visits_ru",
-    "share_port_visits_ru", "n_identities", "n_flags", "n_names",
+    "share_port_visits_ru", "n_gaps_world", "gap_hours_world", "n_loitering_world",
+    "loitering_hours_world", "n_port_visits_world", "n_port_visits_ru_world",
+    "n_identities", "n_flags", "n_names",
 )
 
 STATUS_OK = "ok"
@@ -126,8 +139,9 @@ class FeatureResult:
     raw: dict  # raw counts / hours, for the explanation
     inputs: dict  # MODEL_FEATURES -> value (rates per 30 AIS days, before log1p)
     ais_days: float
-    event_ids: list = field(default_factory=list)  # ids of every event used
+    event_ids: list = field(default_factory=list)  # ids of every event used (region + world)
     n_events_in_region: int = 0
+    event_days: int = 0  # distinct UTC days on which a used event starts or ends
     radar_passes: int = 0  # hook: radar features not included (no real passes)
     status: str = STATUS_OK
 
@@ -159,12 +173,17 @@ def build(events: Sequence[Event] | WindowedEvents, identities: Sequence[Identit
         if e.end > t:
             raise FutureDataError(f"event {e.id} ends after {t:%Y-%m-%d}")
 
-    used = [e for e in win if in_region(e, bbox)]
+    world = list(win)
+    used = [e for e in world if in_region(e, bbox)]
     gaps = [e for e in used if e.kind == "gap"]
     loit = [e for e in used if e.kind == "loitering"]
     enc = [e for e in used if e.kind == "encounter"]
     ports = [e for e in used if e.kind == "port_visit"]
     ports_ru = [e for e in ports if (e.port_flag or "").upper() == RU_FLAG]
+    w_gaps = [e for e in world if e.kind == "gap"]
+    w_loit = [e for e in world if e.kind == "loitering"]
+    w_ports = [e for e in world if e.kind == "port_visit"]
+    w_ports_ru = [e for e in w_ports if (e.port_flag or "").upper() == RU_FLAG]
 
     def hours(evs):
         return float(sum((e.duration_h if e.duration_h is not None
@@ -182,6 +201,12 @@ def build(events: Sequence[Event] | WindowedEvents, identities: Sequence[Identit
         "n_port_visits": len(ports),
         "n_port_visits_ru": len(ports_ru),
         "share_port_visits_ru": (len(ports_ru) / len(ports)) if ports else 0.0,
+        "n_gaps_world": len(w_gaps),
+        "gap_hours_world": hours(w_gaps),
+        "n_loitering_world": len(w_loit),
+        "loitering_hours_world": hours(w_loit),
+        "n_port_visits_world": len(w_ports),
+        "n_port_visits_ru_world": len(w_ports_ru),
         "n_identities": len({i.vessel_id for i in known}),
         "n_flags": len({i.flag for i in known if i.flag}),
         "n_names": len({(i.shipname or "").strip().upper() for i in known if i.shipname}),
@@ -199,14 +224,30 @@ def build(events: Sequence[Event] | WindowedEvents, identities: Sequence[Identit
         "port_visits_per30": raw["n_port_visits"] * scale,
         "port_visits_ru_per30": raw["n_port_visits_ru"] * scale,
         "share_port_visits_ru": raw["share_port_visits_ru"],
+        "gaps_world_per30": raw["n_gaps_world"] * scale,
+        "gap_hours_world_per30": raw["gap_hours_world"] * scale,
+        "loitering_world_per30": raw["n_loitering_world"] * scale,
+        "loitering_hours_world_per30": raw["loitering_hours_world"] * scale,
+        "port_visits_ru_world_per30": raw["n_port_visits_ru_world"] * scale,
         "n_identities": float(raw["n_identities"]),
         "n_flags": float(raw["n_flags"]),
         "n_names": float(raw["n_names"]),
     }
     status = STATUS_OK if days >= min_ais_days else STATUS_INSUFFICIENT
     return FeatureResult(asof=t, window_days=window_days, raw=raw, inputs=inputs, ais_days=days,
-                         event_ids=[e.id for e in used], n_events_in_region=len(used),
-                         radar_passes=0, status=status)
+                         event_ids=[e.id for e in world], n_events_in_region=len(used),
+                         event_days=event_days(world), radar_passes=0, status=status)
+
+
+def event_days(events: Iterable[Event]) -> int:
+    """Distinct UTC days on which an event starts or ends. A second, honest coverage basis next
+    to ``ais_days``: GFW only produces events where it had AIS, so these are days with evidence
+    of transmission. It undercounts quiet days at sea (no event does not mean no AIS)."""
+    days = set()
+    for e in events:
+        days.add(e.start.date())
+        days.add(e.end.date())
+    return len(days)
 
 
 def vector(fr: FeatureResult, names: Sequence[str] = MODEL_FEATURES) -> list[float]:

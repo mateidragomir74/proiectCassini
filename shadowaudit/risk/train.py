@@ -28,10 +28,9 @@ MISSING_HELP = """No dataset found at {path}.
 What is missing, in order:
   1. a Global Fishing Watch token: GFW_API_TOKEN=<token> in .env.local (free, {url})
   2. the sanctions list: data/sanctions/eu_vessels.csv
-  3. the probe (go/no-go and the GFW vessel types of tankers):
-       python -m shadowaudit.risk.probe --n 20
-  4. the dataset pull:
-       python -m shadowaudit.risk.dataset --allowed-types <types from probe>
+  3. the dataset pull (types of comparison vessels are measured on the listed vessels):
+       python -m shadowaudit.risk.dataset --max-requests 20000
+     (optional go/no-go first: python -m shadowaudit.risk.probe --n 20)
 Then run this command again."""
 
 
@@ -83,10 +82,25 @@ def prepare(records: Sequence[D.VesselRecord], cohorts: dict, *, window_days: in
     return out, funnel
 
 
-def matrix(examples: Sequence[Example]) -> tuple[np.ndarray, np.ndarray]:
-    X = np.asarray([F.vector(e.fr) for e in examples], dtype=float).reshape(-1, len(F.MODEL_FEATURES))
+def matrix(examples: Sequence[Example],
+           names: Sequence[str] = F.MODEL_FEATURES) -> tuple[np.ndarray, np.ndarray]:
+    X = np.asarray([F.vector(e.fr, names) for e in examples], dtype=float).reshape(-1, len(names))
     y = np.asarray([e.rec.label for e in examples], dtype=int)
     return X, y
+
+
+def drop_constant(X: np.ndarray, names: Sequence[str],
+                  keep: Sequence[str] = (M.BASELINE_FEATURE,)) -> tuple[list, list]:
+    """Model inputs that vary on the TRAIN rows, and the zero-variance ones that were dropped.
+    The baseline column is always kept (the baseline score needs it)."""
+    X = np.asarray(X, dtype=float).reshape(-1, len(names))
+    kept, dropped = [], []
+    for j, n in enumerate(names):
+        if n in keep or (len(X) and float(np.ptp(X[:, j])) > 0.0):
+            kept.append(n)
+        else:
+            dropped.append(n)
+    return kept, dropped
 
 
 def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DEFAULT_WINDOW_DAYS,
@@ -101,8 +115,10 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
                                min_ais_days=min_ais_days, split_date=split_date)
     train = [e for e in examples if e.side == "train"]
     test = [e for e in examples if e.side == "test"]
-    Xtr, ytr = matrix(train)
-    Xte, yte = matrix(test)
+    Xall, _ = matrix(train)
+    names, dropped = drop_constant(Xall, F.MODEL_FEATURES)
+    Xtr, ytr = matrix(train, names)
+    Xte, yte = matrix(test, names)
     report = {
         "synthetic": bool(manifest.get("synthetic")),
         "attribution": ATTRIBUTION,
@@ -112,6 +128,8 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
         "insufficient_data": sorted(e.rec.imo for e in examples
                                     if e.status == F.STATUS_INSUFFICIENT),
         "cohorts": cohorts,
+        "features_used": names,
+        "features_dropped_zero_variance": dropped,
         "split": {"split_date": split_date.isoformat(),
                   "train_cohorts": sorted({e.rec.cohort for e in train}),
                   "test_cohorts": sorted({e.rec.cohort for e in test})},
@@ -129,7 +147,7 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
             "n_train_positive": int(ytr.sum()), "train_cohorts": report["split"]["train_cohorts"],
             "window_days": window_days, "min_ais_days": min_ais_days,
             "threshold_score": threshold, "synthetic": report["synthetic"]}
-    mdl = M.fit(Xtr, ytr, C=C, random_state=seed, meta=meta)
+    mdl = M.fit(Xtr, ytr, C=C, random_state=seed, meta=meta, names=names)
     cd = np.asarray(mdl.control_decisions)
     mdl.meta["threshold_decision"] = float(np.quantile(cd, threshold / 100.0))
 
@@ -147,7 +165,8 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
     report["metrics"]["test"]["model"]["pr_auc_ci95"] = E.bootstrap_ap(yte, scores(Xte), n_boot, seed)
     report["metrics"]["test"]["baseline"]["pr_auc_ci95"] = E.bootstrap_ap(
         yte, scores(Xte, True), n_boot, seed)
-    report["boosting_comparison"] = M.compare_boosting(Xtr, ytr, C=C, random_state=seed)
+    report["boosting_comparison"] = M.compare_boosting(Xtr, ytr, C=C, random_state=seed,
+                                                       names=names)
     report["coefficients"] = dict(zip(mdl.feature_names, mdl.coef))
 
     def feat(rec, asof):
@@ -156,13 +175,15 @@ def run(dataset_dir: Path | str, out_dir: Path | str, *, window_days: int = F.DE
     pos = [e.rec for e in test if e.rec.label == 1]
     ctl = [e.rec for e in test if e.rec.label == 0]
     common = dict(featurize=feat, cutoff_of=lambda r: r.cutoff,
-                  cohort_of=lambda r: r.cohort, offsets_weeks=offsets_weeks, threshold=threshold)
+                  cohort_of=lambda r: r.cohort, offsets_weeks=offsets_weeks, threshold=threshold,
+                  names=names)
     report["early_warning"] = {
         "model": E.early_warning(pos, ctl, score_fn=mdl.score, **common),
         "baseline": E.early_warning(pos, ctl, score_fn=mdl.baseline_score, **common),
     }
 
-    aucs = {"train": E.single_feature_auc(Xtr, ytr), "test": E.single_feature_auc(Xte, yte)}
+    aucs = {"train": E.single_feature_auc(Xtr, ytr, names),
+            "test": E.single_feature_auc(Xte, yte, names)}
     report["single_feature_auc"] = aucs
     warnings = E.leak_check(report["metrics"]["test"]["model"]["pr_auc"], aucs["train"])
     warnings += [w for w in E.leak_check(None, aucs["test"]) if w not in warnings]
@@ -201,6 +222,9 @@ def render_md(r: dict) -> str:
           "## Split", "", f"split date {r['split']['split_date']}; train cohorts "
           f"{', '.join(r['split']['train_cohorts']) or '-'}; test cohorts "
           f"{', '.join(r['split']['test_cohorts']) or '-'}", ""]
+    L += ["## Model inputs", "", f"used: {', '.join(r.get('features_used') or []) or '-'}",
+          "", "dropped (zero variance on train rows): "
+          f"{', '.join(r.get('features_dropped_zero_variance') or []) or '-'}", ""]
     L += ["## Parameters", "", "```", json.dumps(r["params"], indent=1, default=str), "```", ""]
     if "metrics" in r:
         L += ["## Metrics (PR-AUC, precision/recall@k; precision is a lower bound: "

@@ -124,6 +124,7 @@ def early_warning(
     cohort_of: Callable[[object], str],
     offsets_weeks: Sequence[int] = DEFAULT_OFFSETS_WEEKS,
     threshold: float = DEFAULT_THRESHOLD_SCORE,
+    names: Sequence[str] = MODEL_FEATURES,
 ) -> dict:
     """Score each test positive at as-of = cutoff - w weeks (each time only the window before
     that as-of), with the threshold frozen from train. Controls of the same cohort are scored at
@@ -136,7 +137,7 @@ def early_warning(
         if key not in cache:
             fr = featurize(rec, asof)
             st = eligibility(fr)
-            sc = float(score_fn(np.asarray([vector(fr)]))[0]) if st == STATUS_OK else None
+            sc = float(score_fn(np.asarray([vector(fr, names)]))[0]) if st == STATUS_OK else None
             cache[key] = (st, sc)
         return cache[key]
 
