@@ -1,0 +1,1 @@
+{"type": "FeatureCollection", "features": [{"type": "Feature", "geometry": {"type": "Point", "coordinates": [28.19325, 43.04461]}, "properties": {"kind": "platform", "name": "GAS PLATFORM", "source": "EMODnet Human Activities, CC BY 4.0", "layer": "emodnet:platforms"}}]}

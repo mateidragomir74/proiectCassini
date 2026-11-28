@@ -20,6 +20,7 @@ from pyproj import Transformer
 from .ais.store import load_tracks
 from .aoi import AREAS
 from .coast import distance_to_land_m, sea_mask
+from .fixed import find_fixed
 from .render import to_db_gray
 from .xref import cross_reference
 
@@ -122,7 +123,11 @@ def main(argv=None):
         r, c = rasterio.transform.rowcol(transform, x, y)
         return 0 <= r < h and 0 <= c < w and np.isfinite(img[r, c]) and shore[r, c] >= min_shore_m
 
-    result = cross_reference(targets, tracks, scene_time, meta["orbit"], area, in_imaged_sea)
+    fixed = find_fixed(targets, area.key, a.scene, root)
+    vessels_only = [t for t in targets if t["id"] not in fixed]
+    result = cross_reference(vessels_only, tracks, scene_time, meta["orbit"], area, in_imaged_sea)
+    result["targets"] = len(targets)
+    result["fixed_structures"] = [{"target": k, "why": v} for k, v in fixed.items()]
     result["ais_source"] = "synthetic" if a.synthetic else "recorded"
     names = {m: {"name": t.vessel.name, "imo": t.vessel.imo} for m, t in tracks.items()}
     for key in ("matched", "silent_suspects", "no_radar_return"):

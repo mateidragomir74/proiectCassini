@@ -18,6 +18,23 @@ Work in progress. What runs today:
   and that could have reached a dark target, and large vessels with no radar return at their reported
   position.
 
+- **Indicators and score** (`rules.py`, `coverage.py`, `scoring.py`, `infra.py`): AIS gaps, speed
+  inconsistency, position jumps and loitering on the AIS tracks; radar indicators from the
+  cross-reference; AIS reception coverage and anchorages learned from the recording; offshore
+  infrastructure from EMODnet. Indicators are grouped per vessel (or per unidentified radar target)
+  into alerts with a 0-100 score, a level and a plain-language explanation. Points are in `events.py`.
+- **Fixed structures** (`fixed.py`): radar returns at a known platform, or recurring at the same spot
+  across passes, are set aside before AIS matching.
+- **Vessel report** (`history.py`, `audit.py`, `report_html.py`): look-back over all processed passes
+  for one IMO number: score, signals, radar crops, and how many Sentinel-1 passes actually covered
+  the vessel (coverage confidence). JSON plus a printable HTML page (print to PDF from the browser).
+- **Web page** (`site.py`, `public/`): static map of each pass (radar image, targets, AIS, suspect
+  links, alerts) and the vessel lookup. `public/` is what the team server serves.
+
+The demo (`python -m shadowaudit.build_demo`) uses four real Sentinel-1 passes over Varna with
+**synthetic AIS**; the page says so on every pass. One invented vessel, SYNTH TANKER 99, recurs on all
+four passes and switches its AIS off before two of them.
+
 ## Run
 
 ```bash
@@ -34,8 +51,17 @@ python -m shadowaudit.ais.recorder --minutes 5
 # ... or generate synthetic traffic for a processed scene
 python -m shadowaudit.ais.synthetic --scene <SCENE_ID>
 
-# cross-reference (add --synthetic to use the synthetic traffic)
+# cross-reference and score (add --synthetic to use the synthetic traffic)
 python -m shadowaudit.match_pass --scene <SCENE_ID> --synthetic
+python -m shadowaudit.score_pass --scene <SCENE_ID> --synthetic
+
+# vessel report
+python -m shadowaudit.audit --list
+python -m shadowaudit.audit --imo <IMO> --html report.html
+
+# whole demo, then the web page
+python -m shadowaudit.build_demo
+python -m http.server 8000 --directory public       # http://localhost:8000/
 ```
 
 Results go to `runs/<area>/<scene>/` (`targets.geojson`, `xref.json`, images), downloads to `cache/`,

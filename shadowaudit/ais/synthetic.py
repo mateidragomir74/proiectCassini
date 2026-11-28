@@ -6,7 +6,10 @@ and its IMO number fails the check digit. The traffic is built around the real r
   - most targets get a vessel whose AIS track puts it there at image time (anchored near the
     port, under way elsewhere), offset by the azimuth shift the radar would show
   - some targets get no AIS at all (dark targets)
-  - one vessel switches its AIS off before the pass, heading for one of those dark targets
+  - one PERSISTENT vessel (MMSI 900000999, "SYNTH TANKER 99", same identity in every pass) whose role
+    per pass is chosen with --persistent-role: "dark" = it switches its AIS off before the pass, heading
+    for one of the dark targets; "normal" = it is matched normally to one open-sea radar target;
+    "none" = absent from this pass
   - a few small fishing boats report positions where the radar sees nothing (too small to show)
   - one large vessel reports a position in open sea where the radar sees nothing
 
@@ -34,13 +37,22 @@ from .store import Vessel, append_fixes, write_vessels
 
 ROOT = Path(__file__).resolve().parents[2]
 PORT = {"varna": (27.98, 43.19)}
+PERSISTENT_MMSI = 900_000_999
+PERSISTENT_NAME = "SYNTH TANKER 99"
+PERSISTENT_LENGTH_M = 183.0
+ROLES = ("dark", "normal", "none")
+
+
+def persistent_vessel() -> Vessel:
+    return Vessel(PERSISTENT_MMSI, synthetic_imo(999), PERSISTENT_NAME, "tanker", PERSISTENT_LENGTH_M, True)
 
 
 def _iso(t: datetime) -> str:
     return t.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def generate(targets_geojson: Path, area, out: Path, seed: int = 7, n_dark: int = 3, sea=None) -> dict:
+def generate(targets_geojson: Path, area, out: Path, seed: int = 7, n_dark: int = 3, sea=None,
+             persistent_role: str = "dark") -> dict:
     """sea: optional lon/lat sea polygon; vessels then never report positions on land."""
     fc = json.loads(targets_geojson.read_text())
     meta = fc["properties"]
@@ -65,20 +77,30 @@ def generate(targets_geojson: Path, area, out: Path, seed: int = 7, n_dark: int 
     near_port = np.hypot(*(xy - port).T) < 15_000
     offshore = [i for i, f in enumerate(feats) if not near_port[i] and f["properties"]["shore_km"] >= 8]
     dark = list(rng.choice(offshore, size=min(n_dark, len(offshore)), replace=False)) if offshore else []
-    went_dark_target = dark[0] if dark else None
+    went_dark_target = dark[0] if dark and persistent_role == "dark" else None
+    if persistent_role not in ROLES:
+        raise ValueError(f"persistent_role must be one of {ROLES}")
+    normal_target = None
+    if persistent_role == "normal":
+        pool = [i for i in range(len(feats)) if i not in dark and not near_port[i]]
+        normal_target = int(rng.choice(pool)) if pool else None
 
     vessels: dict[int, Vessel] = {}
     fixes: list[dict] = []
     truth = {"scene": meta["scene"], "dark_targets": [feats[i]["properties"]["id"] for i in dark],
-             "went_dark": None, "small_boats": [], "no_return": None, "matched": {}}
+             "went_dark": None, "small_boats": [], "no_return": None, "matched": {},
+             "persistent": {"mmsi": PERSISTENT_MMSI, "imo": persistent_vessel().imo, "role": persistent_role}}
     start, end = t0 - timedelta(hours=3), t0 + timedelta(hours=1)
     n = 0
 
     def new_vessel(name, kind, length):
         nonlocal n
         n += 1
-        m = 900_000_000 + n
-        vessels[m] = Vessel(m, synthetic_imo(n), f"SYNTH {name} {n:02d}", kind, float(length), True)
+        # numbers are unique per pass (day of year and half-day), so invented ships from different
+        # passes never share an identity; only the persistent demo vessel recurs on purpose
+        uid = (int(t0.strftime("%j")) * 2 + (t0.hour >= 12)) * 50 + n
+        m = 900_000_000 + uid
+        vessels[m] = Vessel(m, synthetic_imo(uid), f"SYNTH {name} {t0:%m%d}-{n:02d}", kind, float(length), True)
         return m
 
     def emit(m, x_at_t0, y_at_t0, sog, cog, every_s, t_from=start, t_to=end):
@@ -104,7 +126,11 @@ def generate(targets_geojson: Path, area, out: Path, seed: int = 7, n_dark: int 
         p = f["properties"]
         kind = str(rng.choice(["cargo", "cargo", "tanker"]))
         length = float(np.clip(p["length_m"] * rng.uniform(0.75, 0.95), 60, 300))
-        m = new_vessel("CARGO" if kind == "cargo" else "TANKER", kind, length)
+        if i == normal_target:
+            m = PERSISTENT_MMSI
+            vessels[m] = persistent_vessel()
+        else:
+            m = new_vessel("CARGO" if kind == "cargo" else "TANKER", kind, length)
         if near_port[i]:
             sog, cog, every = 0.0, float(rng.uniform(0, 360)), 180
         else:
@@ -120,7 +146,8 @@ def generate(targets_geojson: Path, area, out: Path, seed: int = 7, n_dark: int 
 
     if went_dark_target is not None:
         p = feats[went_dark_target]["properties"]
-        m = new_vessel("TANKER", "tanker", float(np.clip(p["length_m"] * 0.85, 100, 250)))
+        m = PERSISTENT_MMSI
+        vessels[m] = persistent_vessel()
         off_at = t0 - timedelta(minutes=95)
         w_, s_, e_, n_ = area.lonlat_box
         sog = 10.0
@@ -173,11 +200,14 @@ def main(argv=None):
     p.add_argument("--area", default="varna", choices=sorted(AREAS))
     p.add_argument("--scene", required=True)
     p.add_argument("--seed", type=int, default=7)
+    p.add_argument("--persistent-role", choices=ROLES, default="dark",
+                   help="role of the persistent demo vessel MMSI 900000999 in this pass")
     a = p.parse_args(argv)
     area = AREAS[a.area]
     targets = ROOT / "runs" / area.key / a.scene / "targets.geojson"
     out = ROOT / "data" / "synthetic_ais" / area.key / a.scene
-    truth = generate(targets, area, out, a.seed, sea=sea_polygon(area, ROOT / "cache" / area.key))
+    truth = generate(targets, area, out, a.seed, sea=sea_polygon(area, ROOT / "cache" / area.key),
+                     persistent_role=a.persistent_role)
     print(json.dumps(truth, indent=1))
 
 
