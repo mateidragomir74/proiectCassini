@@ -1,0 +1,10 @@
+{"total": 2, "limit": 100, "offset": 0, "nextOffset": null, "entries": [
+ {"id": "synth-gap-1", "type": "gap", "start": "2024-02-01T06:00:00.000Z", "end": "2024-02-02T22:00:00.000Z",
+  "position": {"lat": 10.5, "lon": -20.25}, "regions": {}, "distances": {"startDistanceFromShoreKm": 310.2},
+  "vessel": {"id": "synth-vessel-0001-b", "name": "SYNTH ONE B", "ssvid": "900000002"},
+  "gap": {"intentionalDisabling": true, "durationHours": 40.0, "distanceKm": 55.5}},
+ {"id": "synth-gap-2", "type": "gap", "start": "2024-03-01T00:00:00.000Z", "end": "2024-03-01T18:00:00.000Z",
+  "position": {"lat": 11.0, "lon": -21.0}, "regions": {}, "distances": {},
+  "vessel": {"id": "synth-vessel-0001-b", "name": "SYNTH ONE B", "ssvid": "900000002"},
+  "gap": {}}
+]}

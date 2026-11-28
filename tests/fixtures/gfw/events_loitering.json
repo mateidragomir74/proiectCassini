@@ -1,0 +1,6 @@
+{"total": 1, "limit": 100, "offset": 0, "nextOffset": null, "entries": [
+ {"id": "synth-loit-1", "type": "loitering", "start": "2024-04-10T00:00:00.000Z", "end": "2024-04-10T09:30:00.000Z",
+  "position": {"lat": 5.0, "lon": 3.0}, "regions": {}, "distances": {"startDistanceFromShoreKm": 120.0},
+  "vessel": {"id": "synth-vessel-0001-b", "name": "SYNTH ONE B", "ssvid": "900000002"},
+  "loitering": {"totalTimeHours": 9.5, "totalDistanceKm": 14.2, "averageSpeedKnots": 0.8, "averageDistanceFromShoreKm": 119.5}}
+]}

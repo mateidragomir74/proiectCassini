@@ -1,0 +1,7 @@
+{"total": 1, "limit": 100, "offset": 0, "nextOffset": null, "entries": [
+ {"id": "synth-enc-1", "type": "encounter", "start": "2024-07-01T00:00:00.000Z", "end": "2024-07-01T05:00:00.000Z",
+  "position": {"lat": -3.0, "lon": 40.0}, "regions": {}, "distances": {"startDistanceFromShoreKm": 200.0},
+  "vessel": {"id": "synth-vessel-0001-b", "name": "SYNTH ONE B", "ssvid": "900000002"},
+  "encounter": {"vessel": {"id": "synth-vessel-0003-a", "flag": "PAN", "name": "SYNTH THREE", "type": "fishing", "ssvid": "900000004"},
+   "medianDistanceKilometers": 0.065, "medianSpeedKnots": 0.5, "type": "carrier-fishing", "potentialRisk": false}}
+]}
