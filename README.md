@@ -2,6 +2,8 @@
 
 Radar-checked vessel history: Sentinel-1 ship detections cross-referenced with AIS.
 
+**Team server and database (deploy on push to `main`, PocketBase read/write): see [AGENTS.md](AGENTS.md).**
+
 Work in progress. What runs today:
 
 - **Ship detection on one Sentinel-1 pass** (`shadowaudit/`): finds a GRD scene over the area on the
