@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 
 def to_db_gray(img: np.ndarray, sea: np.ndarray) -> np.ndarray:
@@ -23,6 +23,7 @@ def overview(img, sea, targets, max_side=2400) -> Image.Image:
     if scale < 1:
         pic = pic.resize((int(pic.width * scale), int(pic.height * scale)), Image.LANCZOS)
     d = ImageDraw.Draw(pic)
+    d.font = ImageFont.load_default(size=18)
     for t in targets:
         x, y = t.col * scale, t.row * scale
         d.ellipse([x - 9, y - 9, x + 9, y + 9], outline=(255, 40, 40), width=2)

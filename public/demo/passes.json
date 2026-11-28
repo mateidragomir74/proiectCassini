@@ -1,0 +1,106 @@
+[
+ {
+  "scene": "S1C_IW_GRDH_1SDV_20261124T155932_20261124T155957_010481_014F2A",
+  "acquired": "2026-11-24T15:59:44.850656+00:00",
+  "orbit": "ascending",
+  "ais_source": "synthetic",
+  "mode_label": "REAL RADAR \u00b7 SIMULATED AIS",
+  "overlay": "passes/S1C_IW_GRDH_1SDV_20261124T155932_20261124T155957_010481_014F2A/radar.jpg",
+  "bounds": [
+   [
+    42.88777,
+    27.89196
+   ],
+   [
+    43.46224,
+    28.91714
+   ]
+  ],
+  "counts": {
+   "targets": 15,
+   "alerts": 1,
+   "matched": 13,
+   "dark": 0,
+   "suspect": 1,
+   "fixed": 1
+  }
+ },
+ {
+  "scene": "S1C_IW_GRDH_1SDV_20261123T041309_20261123T041334_010459_014E74",
+  "acquired": "2026-11-23T04:13:21.980287+00:00",
+  "orbit": "descending",
+  "ais_source": "synthetic",
+  "mode_label": "REAL RADAR \u00b7 SIMULATED AIS",
+  "overlay": "passes/S1C_IW_GRDH_1SDV_20261123T041309_20261123T041334_010459_014E74/radar.jpg",
+  "bounds": [
+   [
+    42.88777,
+    27.89196
+   ],
+   [
+    43.46224,
+    28.91714
+   ]
+  ],
+  "counts": {
+   "targets": 22,
+   "alerts": 2,
+   "matched": 19,
+   "dark": 2,
+   "suspect": 0,
+   "fixed": 1
+  }
+ },
+ {
+  "scene": "S1D_IW_GRDH_1SDV_20261117T041322_20261117T041347_005502_00A84B",
+  "acquired": "2026-11-17T04:13:35.006215+00:00",
+  "orbit": "descending",
+  "ais_source": "synthetic",
+  "mode_label": "REAL RADAR \u00b7 SIMULATED AIS",
+  "overlay": "passes/S1D_IW_GRDH_1SDV_20261117T041322_20261117T041347_005502_00A84B/radar.jpg",
+  "bounds": [
+   [
+    42.88777,
+    27.89196
+   ],
+   [
+    43.46224,
+    28.91714
+   ]
+  ],
+  "counts": {
+   "targets": 18,
+   "alerts": 2,
+   "matched": 15,
+   "dark": 1,
+   "suspect": 1,
+   "fixed": 1
+  }
+ },
+ {
+  "scene": "S1C_IW_GRDH_1SDV_20261111T041309_20261111T041334_010284_014898",
+  "acquired": "2026-11-11T04:13:22.110186+00:00",
+  "orbit": "descending",
+  "ais_source": "synthetic",
+  "mode_label": "REAL RADAR \u00b7 SIMULATED AIS",
+  "overlay": "passes/S1C_IW_GRDH_1SDV_20261111T041309_20261111T041334_010284_014898/radar.jpg",
+  "bounds": [
+   [
+    42.88777,
+    27.89196
+   ],
+   [
+    43.46224,
+    28.91714
+   ]
+  ],
+  "counts": {
+   "targets": 25,
+   "alerts": 4,
+   "matched": 22,
+   "dark": 2,
+   "suspect": 0,
+   "fixed": 1
+  }
+ }
+]

@@ -13,6 +13,8 @@ from dataclasses import asdict, dataclass
 import numpy as np
 from scipy import ndimage
 
+ROD = float(np.sqrt(12.0))  # a uniform rod of length L has std L/sqrt(12) along its axis
+
 
 @dataclass
 class DetectorSettings:
@@ -21,9 +23,13 @@ class DetectorSettings:
     k_std: float = 5.0         # candidate if intensity > mean + k * std
     min_db: float = 5.0        # ... and at least this many dB above the mean
     peak_db: float = 11.0      # a target needs one pixel at least this far above the mean
+    core_db: float = 8.0       # size is measured on pixels within this many dB of the peak
     min_len_m: float = 20.0
     max_len_m: float = 400.0
-    shore_buffer_m: float = 400.0  # ignore everything this close to land (piers, breakwaters)
+    shore_buffer_m: float = 1000.0  # ignore everything this close to land (piers, breakwaters, coast)
+    edge_buffer_m: float = 1000.0   # ... or this close to the edge of the imaged area (no-data border)
+    sidelobe_radius_m: float = 400.0  # a much weaker target this close to a bright one is its sidelobe
+    sidelobe_db: float = 12.0         # ... when it is at least this many dB fainter
 
 
 @dataclass
@@ -71,8 +77,8 @@ def _shape(rows, cols, pixel_m):
     cov = np.cov(np.vstack([cols, -rows]))
     evals, evecs = np.linalg.eigh(cov)
     major = evecs[:, 1]
-    length = max(pixel_m, 4.0 * np.sqrt(max(evals[1], 0)) * pixel_m)
-    width = max(pixel_m, 4.0 * np.sqrt(max(evals[0], 0)) * pixel_m)
+    length = max(pixel_m, ROD * np.sqrt(max(evals[1], 0)) * pixel_m)
+    width = max(pixel_m, ROD * np.sqrt(max(evals[0], 0)) * pixel_m)
     heading = (np.degrees(np.arctan2(major[0], major[1])) + 360) % 180
     return float(length), float(width), float(heading)
 
@@ -82,9 +88,11 @@ def detect(img: np.ndarray, sea: np.ndarray, shore_m: np.ndarray, pixel_m: float
     s = s or DetectorSettings()
     valid = sea & np.isfinite(img) & (img > 0)
     mean, std = clutter_stats(img, valid, s)
+    imaged = np.isfinite(img) & (img > 0)
+    edge_m = ndimage.distance_transform_edt(imaged) * pixel_m
     with np.errstate(invalid="ignore", divide="ignore"):
         ratio_db = 10 * np.log10(img / mean)
-        cand = (valid & (shore_m > s.shore_buffer_m)
+        cand = (valid & (shore_m > s.shore_buffer_m) & (edge_m > s.edge_buffer_m)
                 & (img > mean + s.k_std * std) & (ratio_db > s.min_db))
     labels, count = ndimage.label(cand, structure=np.ones((3, 3)))
     if count == 0:
@@ -97,7 +105,10 @@ def detect(img: np.ndarray, sea: np.ndarray, shore_m: np.ndarray, pixel_m: float
         peak = float(np.nanmax(ratio_db[rr, cc]))
         if peak < s.peak_db:
             continue
-        length, width, heading = _shape(rr.astype(float), cc.astype(float), pixel_m)
+        # Measure size on the bright core only: the sidelobe glare around a strong return
+        # passes the CFAR test too and would make every ship look far too long.
+        core = ratio_db[rr, cc] >= peak - s.core_db
+        length, width, heading = _shape(rr[core].astype(float), cc[core].astype(float), pixel_m)
         if not (s.min_len_m <= length <= s.max_len_m):
             continue
         w = img[rr, cc]
@@ -109,7 +120,20 @@ def detect(img: np.ndarray, sea: np.ndarray, shore_m: np.ndarray, pixel_m: float
             peak_db=round(peak, 1), pixels=len(rr),
             shore_km=round(float(shore_m[int(r), int(c)]) / 1000, 2),
         ))
+    targets = _drop_sidelobes(targets, pixel_m, s)
     targets.sort(key=lambda t: (-t.lat, t.lon))
     for n, t in enumerate(targets, start=1):
         t.id = f"T{n:03d}"
     return targets
+
+
+def _drop_sidelobes(targets: list[Target], pixel_m: float, s: DetectorSettings) -> list[Target]:
+    """Remove faint targets sitting right next to a far brighter one (its sidelobes or ghost)."""
+    keep = []
+    r_px = s.sidelobe_radius_m / pixel_m
+    for t in targets:
+        shadowed = any(o is not t and o.peak_db - t.peak_db >= s.sidelobe_db
+                       and np.hypot(o.row - t.row, o.col - t.col) <= r_px for o in targets)
+        if not shadowed:
+            keep.append(t)
+    return keep
