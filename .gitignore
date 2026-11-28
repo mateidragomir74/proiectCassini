@@ -5,3 +5,6 @@ __pycache__/
 cache/
 runs/
 .env
+.env.local
+.env.*.local
+node_modules/
