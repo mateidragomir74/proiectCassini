@@ -206,13 +206,17 @@ _TEXT = {
 
 def explain(model: RiskModel, fr: FeatureResult, top: int = 3) -> dict:
     """Top positive contributions (coefficient x standardised value) in plain words with raw
-    values, plus the basis of the score."""
+    values, plus the basis of the score. An input whose value is 0 is never listed as a reason:
+    a negative coefficient times a below-average value is positive, but "0 AIS gaps" did not
+    raise the score."""
     x = [fr.inputs[n] for n in model.feature_names]
     contrib = model.contributions(x)
     reasons, seen = [], set()
     for name, c in sorted(contrib.items(), key=lambda kv: kv[1], reverse=True):
         if c <= 0 or len(reasons) >= top:
             break
+        if not fr.inputs[name]:  # raw count is 0 (rates are count / AIS days)
+            continue
         text = _TEXT[name].format(window=fr.window_days, **fr.raw)
         if text in seen:
             continue
@@ -220,6 +224,9 @@ def explain(model: RiskModel, fr: FeatureResult, top: int = 3) -> dict:
         reasons.append({"feature": name, "contribution": round(c, 3), "text": text})
     return {
         "reasons": reasons,
+        "reasons_note": (None if reasons else
+                         "No input with a non-zero value raised this score above the "
+                         "comparison vessels."),
         "basis": {"ais_days": round(fr.ais_days, 1), "event_days": fr.event_days,
                   "events_used": len(fr.event_ids),
                   "radar_passes": fr.radar_passes, "window_days": fr.window_days,

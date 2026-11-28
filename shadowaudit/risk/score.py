@@ -118,6 +118,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"  model inputs: feature set {res['feature_set']}")
         for r in res["reasons"]:
             print(f"  - {r['text']}")
+        if res.get("reasons_note"):
+            print(f"  - {res['reasons_note']}")
     if "basis" in res:
         b = res["basis"]
         print(f"Basis: {b['ais_days']} AIS days (upper bound), {b['event_days']} days with "

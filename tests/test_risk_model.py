@@ -85,6 +85,27 @@ def test_explanation_top_feature_on_constructed_case():
     assert ex["basis"]["radar_passes"] == 0 and ex["basis"]["events_used"] == 8
 
 
+def test_zero_input_is_never_a_reason_even_with_negative_coefficient():
+    names = list(F.MODEL_FEATURES)
+    coef = [0.0] * NF
+    coef[names.index("gaps_per30")] = -2.0  # more gaps lowers the score, so 0 gaps "raises" it
+    mean = [0.0] * NF
+    mean[names.index("gaps_per30")] = 1.0
+    m = M.RiskModel(feature_names=names, mean=mean, std=[1.0] * NF, coef=coef,
+                    intercept=0.0, control_decisions=[-1.0, 0.0, 1.0],
+                    baseline_control_values=[0.0, 1.0])
+    cut = dt(2025, 6, 1)
+    ids = [ident("a", synth_imo(6), cut - timedelta(days=400))]
+    evs = [ev("l1", "loitering", cut - timedelta(days=3), cut - timedelta(days=2))]
+    fr = F.build(F.window_events(evs, cut), ids, cut)
+    assert fr.raw["n_gaps"] == 0
+    contrib = m.contributions([fr.inputs[n] for n in names])
+    assert contrib["gaps_per30"] > 0  # the raw maths says it is positive
+    ex = M.explain(m, fr)
+    assert ex["reasons"] == []
+    assert "No input" in ex["reasons_note"]
+
+
 def test_metrics_edge_cases():
     y = [1, 0, 0, 1, 0]
     s = [0.9, 0.8, 0.1, 0.7, 0.2]

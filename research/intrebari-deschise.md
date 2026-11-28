@@ -41,11 +41,19 @@ Lucruri pe care nu le-am putut verifica din cod sau din surse publice. Fiecare a
 21. **Plată per navă, abonament sau ambele?** Din ce interviuri scoatem răspunsul?
 22. **De unde luăm tipul de marfă / capacitatea navei**, dincolo de categoria grosieră din AIS?
 
-## Scorul de risc pe date GFW reale (2026-11-28, [10-metoda](10-metoda.md))
+## Scorul de risc pe date GFW reale (2026-11-28, [10-scor-ai](10-scor-ai.md))
 
-23. **Tipurile de navă permise:** regula de 90 % dă doar `OTHER_NON_FISHING` (620 din 687 de nave listate, 90,2 %, la limită). Adăugăm `CARGO` (62)? În pachetul 14 cad acum 8 din 27 de nave listate.
-24. **Comparațiile fără eveniment în regiune** (3 din 18 în pachetul 14) cad la antrenare, deci rămân sub 3 per pozitiv. Completăm până la 3 sau acceptăm?
-25. **Potrivire mai strânsă pe petroliere:** GFW dă și `geartype` (de exemplu `TANKER`) sub `OTHER_NON_FISHING`. Potrivim comparațiile și pe el?
+Numerotare de la 27: 23–26 sunt rezervate întrebărilor nepublicate ale unui coleg.
+
+27. **CARGO în set sau nu?** Regula de 90 % dă doar `OTHER_NON_FISHING` (620 din 687 de nave listate, 90,2 %, la limită); rularea reală a inclus și `CARGO` (62 de nave listate). Păstrăm `CARGO`?
+28. **Câte comparații per pozitiv și potrivire pe `geartype`:** acum 5 per pozitiv (implicit în cod 3). GFW dă și `geartype` (de exemplu `TANKER`) sub `OTHER_NON_FISHING`. Mărim numărul și potrivim comparațiile și pe `geartype`?
+29. **Părtinirea eșantionării comparațiilor:** comparațiile sunt găsite prin prezență în 4 perioade de 7 zile, deci sunt vizitatori frecvenți ai Mării Negre prin construcție. Le eșantionăm după orele de prezență în loc de apariția în 4 perioade?
+30. **Data limită:** acum este data publicării în Jurnalul Oficial, 00:00 UTC. Folosim o dată publică mai timpurie (de exemplu o listare anterioară OFAC sau UK)? Nu am verificat dacă navele erau deja listate acolo.
+31. **Fereastra și pragul:** fereastra de 180 de zile și pragul de alertă 90 sunt alese de noi. Ce valori cerem mentorului să valideze?
+32. **Restricția la Marea Neagră:** din 690 de nave listate, doar 225 au un eveniment în dreptunghi în fereastră (în test, 25 din 85). Merită restricția sau extindem regiunea?
+33. **Ocean Jupiter:** IMO 7381556 a fost înlocuit cu 9308170 de 2025/1494, fără explicație. Cărei nave i-a aparținut 7381556?
+34. **Licența GFW:** datele sunt CC BY-NC 4.0, doar uz necomercial. Un produs comercial are nevoie de altă sursă de istoric AIS. Care?
+35. **Token-ul GFW pe server:** nu este setat pe serverul site-ului (nefăcut). Îl punem și acolo sau scorul rămâne doar pe calculatorul local?
 
 ## De citit (n-am putut)
 

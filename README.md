@@ -36,6 +36,13 @@ Work in progress. What runs today:
 - **Web page** (`site.py`, `public/`): static map of each pass (radar image, targets, AIS, suspect
   links, alerts) and the vessel lookup. `public/` is what the team server serves.
 
+- **Experimental learned risk score** (`shadowaudit/risk/`): a logistic regression trained on the EU
+  list of sanctioned vessels (Annex XLII, Reg. 833/2014) and Global Fishing Watch events, scored 0-100
+  against comparison vessels. A prototype on a small test set (see `research/10-scor-ai.md` for numbers,
+  limits and what it does not show); it does not replace the hand-set points in `events.py` and has no
+  radar inputs. Needs a free `GFW_API_TOKEN` in `.env.local`. Data: Powered by Global Fishing Watch,
+  CC BY-NC 4.0, **non-commercial use only**.
+
 The demo (`python -m shadowaudit.build_demo`) uses four real Sentinel-1 passes over Varna with
 **synthetic AIS**; the page says so on every pass. One invented vessel, SYNTH TANKER 99, recurs on all
 four passes and switches its AIS off before two of them.
@@ -63,6 +70,11 @@ python -m shadowaudit.score_pass --scene <SCENE_ID> --synthetic
 # vessel report
 python -m shadowaudit.audit --list
 python -m shadowaudit.audit --imo <IMO> --html report.html
+
+# experimental risk score (needs GFW_API_TOKEN; data is non-commercial, Powered by Global Fishing Watch)
+python -m shadowaudit.risk.dataset --allowed-types OTHER_NON_FISHING,CARGO --controls-per-positive 5 --max-requests 15000
+python -m shadowaudit.risk.train
+python -m shadowaudit.risk.score --imo <IMO>
 
 # whole demo, then the web page
 python -m shadowaudit.build_demo
