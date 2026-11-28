@@ -13,6 +13,8 @@ from dataclasses import asdict, dataclass
 import numpy as np
 from scipy import ndimage
 
+ROD = float(np.sqrt(12.0))  # a uniform rod of length L has std L/sqrt(12) along its axis
+
 
 @dataclass
 class DetectorSettings:
@@ -21,6 +23,7 @@ class DetectorSettings:
     k_std: float = 5.0         # candidate if intensity > mean + k * std
     min_db: float = 5.0        # ... and at least this many dB above the mean
     peak_db: float = 11.0      # a target needs one pixel at least this far above the mean
+    core_db: float = 8.0       # size is measured on pixels within this many dB of the peak
     min_len_m: float = 20.0
     max_len_m: float = 400.0
     shore_buffer_m: float = 400.0  # ignore everything this close to land (piers, breakwaters)
@@ -71,8 +74,8 @@ def _shape(rows, cols, pixel_m):
     cov = np.cov(np.vstack([cols, -rows]))
     evals, evecs = np.linalg.eigh(cov)
     major = evecs[:, 1]
-    length = max(pixel_m, 4.0 * np.sqrt(max(evals[1], 0)) * pixel_m)
-    width = max(pixel_m, 4.0 * np.sqrt(max(evals[0], 0)) * pixel_m)
+    length = max(pixel_m, ROD * np.sqrt(max(evals[1], 0)) * pixel_m)
+    width = max(pixel_m, ROD * np.sqrt(max(evals[0], 0)) * pixel_m)
     heading = (np.degrees(np.arctan2(major[0], major[1])) + 360) % 180
     return float(length), float(width), float(heading)
 
@@ -97,7 +100,10 @@ def detect(img: np.ndarray, sea: np.ndarray, shore_m: np.ndarray, pixel_m: float
         peak = float(np.nanmax(ratio_db[rr, cc]))
         if peak < s.peak_db:
             continue
-        length, width, heading = _shape(rr.astype(float), cc.astype(float), pixel_m)
+        # Measure size on the bright core only: the sidelobe glare around a strong return
+        # passes the CFAR test too and would make every ship look far too long.
+        core = ratio_db[rr, cc] >= peak - s.core_db
+        length, width, heading = _shape(rr[core].astype(float), cc[core].astype(float), pixel_m)
         if not (s.min_len_m <= length <= s.max_len_m):
             continue
         w = img[rr, cc]
