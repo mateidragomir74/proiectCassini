@@ -61,7 +61,7 @@ def render_report_html(report: dict, root: Path = ROOT) -> str:
     badge = ('<div class="badge">DEMO SCENARIO &mdash; SIMULATED AIS. The vessel, its identity and its AIS '
              'messages are invented; the radar images are real Sentinel-1 data.</div>') if demo else ""
 
-    coverage = (f"Seen in {cov['sentinel1_passes_over_track']} Sentinel-1 passes over its track; "
+    coverage = (f"Present in {cov['sentinel1_passes_over_track']} processed Sentinel-1 passes (by AIS, on radar or silent at the pass); "
                 f"on radar in {cov['seen_on_radar']}; AIS silent at {cov['ais_silent_at_pass']}. "
                 f"Coverage confidence: <b>{e(cov['coverage_confidence'])}</b>.")
 

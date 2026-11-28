@@ -274,7 +274,7 @@
       var cv = r.coverage;
       if (cv && typeof cv === "object") {
         var line = "Coverage confidence " + (cv.coverage_confidence || "n/a") + ": " + (cv.sentinel1_passes_over_track || 0) +
-          " Sentinel-1 pass(es) over the track, seen on radar " + (cv.seen_on_radar || 0) + ", AIS silent at pass " + (cv.ais_silent_at_pass || 0) + ".";
+          " processed Sentinel-1 pass(es) with the vessel present, seen on radar " + (cv.seen_on_radar || 0) + ", AIS silent at pass " + (cv.ais_silent_at_pass || 0) + ".";
         box.appendChild(el("div", "cov", line));
       } else if (cv) {
         box.appendChild(el("div", "cov", "Coverage confidence: " + cv));
@@ -286,11 +286,11 @@
         var ul = el("ul", "timeline");
         tl.forEach(function (s) {
           var li = el("li");
-          var t = pick(s, ["time", "when", "date", "first_time"]);
+          var t = pick(s, ["timestamp_utc", "time", "when", "date", "first_time"]);
           if (t) li.appendChild(el("time", null, fmtTime(t)));
-          var text = pick(s, ["text", "label", "description", "explanation", "why", "title", "type"]);
+          var text = pick(s, ["explanation", "text", "label", "description", "why", "title", "type"]);
           li.appendChild(document.createTextNode(String(text || "")));
-          var pts = pick(s, ["points"]);
+          var pts = pick(s, ["weight", "points"]);
           if (pts != null) li.appendChild(document.createTextNode(" (+" + pts + ")"));
           ul.appendChild(li);
         });

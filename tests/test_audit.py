@@ -148,5 +148,5 @@ def test_html_report(tmp_path):
     r["radar_chips"] = [{"scene": "S_B", "target": "T001", "path": "runs/varna/S_B/chips/T001.png"}]
     page = render_report_html(r, root=tmp_path)
     assert "DEMO SCENARIO" in page and "data:image/png;base64," in page and "@media print" in page
-    assert "Seen in 3 Sentinel-1 passes over its track; on radar in 1; AIS silent at 2" in page
+    assert "Present in 3 processed Sentinel-1 passes (by AIS, on radar or silent at the pass); on radar in 1; AIS silent at 2" in page
     assert ev.DISCLAIMER in page and "OpenStreetMap" in page and "Planetary Computer" in page

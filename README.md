@@ -26,8 +26,8 @@ Work in progress. What runs today:
 - **Fixed structures** (`fixed.py`): radar returns at a known platform, or recurring at the same spot
   across passes, are set aside before AIS matching.
 - **Vessel report** (`history.py`, `audit.py`, `report_html.py`): look-back over all processed passes
-  for one IMO number: score, signals, radar crops, and how many Sentinel-1 passes actually covered
-  the vessel (coverage confidence). JSON plus a printable HTML page (print to PDF from the browser).
+  for one IMO number: score, signals, radar crops, and in how many processed Sentinel-1 passes the
+  vessel was present, by AIS, on radar or as a silent suspect (coverage confidence). JSON plus a printable HTML page (print to PDF from the browser).
 - **Web page** (`site.py`, `public/`): static map of each pass (radar image, targets, AIS, suspect
   links, alerts) and the vessel lookup. `public/` is what the team server serves.
 

@@ -145,7 +145,9 @@ def test_correlated_vessel_and_alert_threshold():
     a = _ev("sar_dark_target", None, 28.40, 43.20, scene="s", target="T1", detail={})
     b = _ev("ais_gap", 8, 28.42, 43.20, detail=GAP)
     alerts = build_alerts([a, b], [])
-    assert {x["score"] for x in alerts} == {35 + 10, 25 + 10}
+    assert {x["score"] for x in alerts} == {35, 25}            # a dark target never correlates with a vessel
+    c = _ev("ais_gap", 10, 28.43, 43.21, detail=GAP)
+    assert {x["score"] for x in build_alerts([a, b, c], [])} == {35, 25 + 10}   # two vessels do
     far = _ev("ais_gap", 9, 28.80, 43.40, detail=GAP)
     assert {x["score"] for x in build_alerts([a, far], [])} == {35, 25}
     shown, below = split_alerts(build_alerts([a, far], []))

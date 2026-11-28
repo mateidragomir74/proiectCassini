@@ -100,7 +100,7 @@ def events_for_pass(run_dir: Path, ais_folder: Path, area, settings: RuleSetting
 # ---- alerts ----------------------------------------------------------------------------------
 
 def _hhmm(t: str) -> str:
-    return _parse(t).strftime("%H:%M UTC")
+    return _parse(t).strftime("%H:%M")
 
 
 def _why(typ: str, evs: list[dict]) -> str:
@@ -188,7 +188,9 @@ def build_alerts(events: list[dict], infra: list[dict] | None = None) -> list[di
                                  "why": f"Within {near[0]:.1f} km of the {near[2]} {near[1]}"})
     pad = timedelta(minutes=CORRELATED_PAD_MIN)
     for a in alerts:
-        others = [b for b in alerts if b is not a and b["subject"] != a["subject"]
+        if a["layer"] != "vessel":
+            continue                       # correlation is between identified vessels only
+        others = [b for b in alerts if b is not a and b["subject"] != a["subject"] and b["layer"] == "vessel"
                   and float(_km(a["lon"], a["lat"], b["lon"], b["lat"])) <= CORRELATED_KM
                   and _parse(a["first_time"]) - pad <= _parse(b["last_time"]) + pad
                   and _parse(b["first_time"]) - pad <= _parse(a["last_time"]) + pad]

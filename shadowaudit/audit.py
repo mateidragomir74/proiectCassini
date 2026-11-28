@@ -68,7 +68,12 @@ def _signals(events: list[dict], alerts: list[dict]) -> list[dict]:
     for e in sorted(events, key=lambda e: e.get("time") or ""):
         radar = bool(e.get("scene"))
         pos = [e["lat"], e["lon"]]
-        text = next(iter(why.get(e["type"], [])), None) or _TEXT.get(e["type"], e["type"].replace("_", " "))
+        try:
+            from .scoring import _why
+            text = _why(e["type"], [e])          # explanation built from this event's own numbers
+        except Exception:
+            text = None
+        text = text or next(iter(why.get(e["type"], [])), None) or _TEXT.get(e["type"], e["type"].replace("_", " "))
         s = {"type": e["type"], "injected": bool(e.get("injected")), "timestamp_utc": e.get("time"),
              "weight": e.get("points", ev.POINTS.get(e["type"], 0))}
         if radar:
