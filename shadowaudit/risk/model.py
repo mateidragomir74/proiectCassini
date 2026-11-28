@@ -69,8 +69,14 @@ class RiskModel:
         return percentile_score(self.decision(X), np.asarray(self.control_decisions))
 
     def baseline_score(self, X: np.ndarray) -> np.ndarray:
+        """Baseline from a matrix over ``feature_names`` (needs the baseline column in it)."""
         j = self.feature_names.index(self.baseline_feature)
-        return percentile_score(np.atleast_2d(X)[:, j], np.asarray(self.baseline_control_values))
+        return self.baseline_from_values(np.atleast_2d(X)[:, j])
+
+    def baseline_from_values(self, values) -> np.ndarray:
+        """Baseline from the raw baseline-feature values; works for every feature set."""
+        return percentile_score(np.asarray(values, dtype=float),
+                                np.asarray(self.baseline_control_values))
 
     def contributions(self, x: Sequence[float]) -> dict:
         z = self.standardised(np.asarray([x], dtype=float))[0]
@@ -99,8 +105,11 @@ class RiskModel:
 
 
 def fit(X: np.ndarray, y: np.ndarray, *, C: float = DEFAULT_C, random_state: int = RANDOM_STATE,
-        names: Sequence[str] = MODEL_FEATURES, meta: dict | None = None) -> RiskModel:
-    """Fit scaler, logistic regression and score calibration on TRAIN rows only."""
+        names: Sequence[str] = MODEL_FEATURES, meta: dict | None = None,
+        baseline_values: Sequence[float] | None = None) -> RiskModel:
+    """Fit scaler, logistic regression and score calibration on TRAIN rows only.
+    ``baseline_values`` (one per row) is needed when the baseline feature is not a model input
+    (e.g. the ``identity_only`` set); otherwise it is read from its column."""
     from sklearn.linear_model import LogisticRegression
 
     X = np.asarray(X, dtype=float)
@@ -116,13 +125,16 @@ def fit(X: np.ndarray, y: np.ndarray, *, C: float = DEFAULT_C, random_state: int
                             random_state=random_state)
     lr.fit(S, y)
     dec = S @ lr.coef_[0] + lr.intercept_[0]
-    j = list(names).index(BASELINE_FEATURE)
+    if baseline_values is None:
+        bv = X[:, list(names).index(BASELINE_FEATURE)]
+    else:
+        bv = np.asarray(baseline_values, dtype=float)
     return RiskModel(
         feature_names=list(names), mean=mean.tolist(), std=std.tolist(),
         coef=lr.coef_[0].tolist(), intercept=float(lr.intercept_[0]),
         control_decisions=sorted(dec[y == 0].tolist()),
         baseline_feature=BASELINE_FEATURE,
-        baseline_control_values=sorted(X[y == 0, j].tolist()),
+        baseline_control_values=sorted(bv[y == 0].tolist()),
         params={"C": C, "penalty": "l2", "class_weight": "balanced",
                 "random_state": random_state, "transform": "log1p (shares unchanged)",
                 "calibration": "percentile of decision value among TRAIN controls"},
@@ -149,7 +161,8 @@ def compare_boosting(X: np.ndarray, y: np.ndarray, *, C: float = DEFAULT_C,
                                       random_state=random_state)
     if len(set(yb.tolist())) < 2 or len(set(ya.tolist())) < 2:
         return {"skipped": "validation split lacks a class"}
-    lr = fit(Xa, ya, C=C, random_state=random_state, names=names)
+    lr = fit(Xa, ya, C=C, random_state=random_state, names=names,
+             baseline_values=np.zeros(len(ya)))
     ap_lr = float(average_precision_score(yb, lr.decision(Xb)))
     hgb = HistGradientBoostingClassifier(random_state=random_state, class_weight="balanced")
     hgb.fit(transform(Xa, names), ya)

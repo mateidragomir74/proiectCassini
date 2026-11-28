@@ -47,6 +47,40 @@ MODEL_FEATURES = (
     "n_identities", "n_flags", "n_names",
 )
 SHARE_FEATURES = ("share_port_visits_ru",)
+
+# Named input sets, defined only here. Why ``no_region_volume`` is the default: comparison
+# vessels were picked from vessels present in the Black Sea box in 4 sampled 7-day periods, so
+# they are frequent Black Sea visitors by construction, while positives only need >= 1 in-region
+# event. The in-region VOLUME inputs (how much they loiter / call at ports in the box) are
+# therefore distorted by the control sampling itself. Caveat: the worldwide rates also contain
+# the in-region events (``world`` = every event of the vessel), so this set reduces the
+# distortion, it does not remove it.
+REGION_VOLUME_FEATURES = ("loitering_per30", "loitering_hours_per30", "port_visits_per30",
+                          "port_visits_ru_per30")
+IDENTITY_FEATURES = ("n_identities", "n_flags", "n_names")
+WORLD_FEATURES = ("gaps_world_per30", "gap_hours_world_per30", "loitering_world_per30",
+                  "loitering_hours_world_per30", "port_visits_ru_world_per30")
+FEATURE_SETS = {
+    "all": MODEL_FEATURES,
+    "no_region_volume": tuple(n for n in MODEL_FEATURES if n not in REGION_VOLUME_FEATURES),
+    "identity_only": IDENTITY_FEATURES,
+    "world_only": WORLD_FEATURES,
+}
+DEFAULT_FEATURE_SET = "no_region_volume"
+
+
+def feature_names(feature_set: str = DEFAULT_FEATURE_SET,
+                  exclude: Sequence[str] = ()) -> tuple:
+    """Inputs of a named set minus ``exclude``; unknown names raise ``ValueError``."""
+    if feature_set not in FEATURE_SETS:
+        raise ValueError(f"unknown feature set {feature_set!r}; known: {sorted(FEATURE_SETS)}")
+    bad = [n for n in exclude if n not in MODEL_FEATURES]
+    if bad:
+        raise ValueError(f"unknown feature(s) to exclude: {bad}")
+    names = tuple(n for n in FEATURE_SETS[feature_set] if n not in set(exclude))
+    if not names:
+        raise ValueError("no model inputs left after the exclusions")
+    return names
 RAW_COUNTS = (
     "n_gaps", "gap_hours", "n_gaps_intentional", "max_gap_hours", "n_loitering",
     "loitering_hours", "n_encounters", "n_port_visits", "n_port_visits_ru",

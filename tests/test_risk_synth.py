@@ -110,6 +110,7 @@ def synth_record(n, role, cohort, cutoff: date, rng, *, ais_days_back=400, n_ide
     evs = random_events(rng, n, cutoff, gap_rate=rng.uniform(1.2, 3.5) if pos else rng.uniform(0.3, 2.5),
                         ru_share=0.45 if pos else 0.25, vessel_id=ids[0].vessel_id)
     start, end = D.fetch_range(cutoff, 180, 26)
+    evs = [e for e in evs if e.end <= t1]  # stored records obey the hard rule (keep_window)
     return D.VesselRecord(imo=imo, name=f"SYNTH {n}", role=role, cohort=cohort, cutoff=cutoff,
                           identities=ids, events=evs, fetch_start=start, fetch_end=end,
                           synthetic=True)

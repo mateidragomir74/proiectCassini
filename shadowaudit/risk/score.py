@@ -52,7 +52,9 @@ def score_vessel(mdl: M.RiskModel, identities, events, asof, *,
     x = np.asarray([F.vector(fr, mdl.feature_names)])
     s = float(mdl.score(x)[0])
     return {"status": F.STATUS_OK, "score": round(s, 1), "level": M.level_words(s),
-            "baseline_score": round(float(mdl.baseline_score(x)[0]), 1),
+            "baseline_score": round(float(
+                mdl.baseline_from_values([fr.inputs[mdl.baseline_feature]])[0]), 1),
+            "feature_set": mdl.meta.get("feature_set"),
             **M.explain(mdl, fr)}
 
 
@@ -112,6 +114,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"Score {res['score']:.0f}/100: {res['level']}  (baseline {res['baseline_score']:.0f})")
         print("  = more suspicious than this share of the comparison vessels seen in training;")
         print("    not a probability of being sanctioned.")
+        if res.get("feature_set"):
+            print(f"  model inputs: feature set {res['feature_set']}")
         for r in res["reasons"]:
             print(f"  - {r['text']}")
     if "basis" in res:
