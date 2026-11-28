@@ -130,16 +130,25 @@ def parse_identities(data: dict, imo: str | None = None) -> list[Identity]:
     different IMO are dropped, so a free-text hit on another field cannot leak in."""
     want = None if imo is None else str(imo).strip()
     out: list[Identity] = []
+    seen: set[str] = set()
     for entry in data.get("entries") or []:
+        # The ship type is not on the AIS record: it sits in combinedSourcesInfo, per vessel id.
+        types: dict[str, str] = {}
+        for c in entry.get("combinedSourcesInfo") or []:
+            names = [t.get("name") for t in c.get("shiptypes") or [] if t.get("name")]
+            if c.get("vesselId") and names:
+                types[c["vesselId"]] = names[-1]
         for rec in entry.get("selfReportedInfo") or []:
             rec_imo = str(rec.get("imo") or "").strip()
             if want is not None and rec_imo != want:
                 continue
-            if not rec.get("id") or not rec_imo:
+            if not rec.get("id") or not rec_imo or rec["id"] in seen:
                 continue
+            seen.add(rec["id"])  # the same identity can come back under two entries
             out.append(Identity(
                 vessel_id=rec["id"], ssvid=rec.get("ssvid"), shipname=rec.get("shipname"),
-                flag=rec.get("flag"), imo=rec_imo, shiptype=rec.get("shiptype"),
+                flag=rec.get("flag"), imo=rec_imo,
+                shiptype=rec.get("shiptype") or types.get(rec["id"]),
                 first_seen=_dt(rec.get("transmissionDateFrom")),
                 last_seen=_dt(rec.get("transmissionDateTo")),
             ))
