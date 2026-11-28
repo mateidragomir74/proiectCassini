@@ -1,0 +1,81 @@
+# ShadowAudit: TODO
+
+Ce avem și ce mai e de făcut. Bifează `[x]` când termini și scrie cine se ocupă (`@nume`) lângă task.
+Ultima actualizare: 2026-11-28.
+
+Legendă: ✅ gata · 🟡 făcut, dar doar pe `hackathon-build` (nu e în `main`) · ⬜ de făcut ·
+💬 idee nediscutată: **nu se implementează până nu decide echipa**
+
+---
+
+## Gata
+
+- ✅ Căutare scene Sentinel-1 GRD pe Planetary Computer (`shadowaudit/s1/catalog.py`)
+- ✅ Citire VV doar pe zona de interes, warp pe grilă UTM 20 m (`shadowaudit/s1/grd.py`)
+- ✅ Zonă de interes Varna (`shadowaudit/aoi.py`)
+- ✅ Mască de uscat din coastline OSM + distanța până la mal (`shadowaudit/coast.py`)
+- ✅ Detector de nave CFAR (`shadowaudit/ships.py`) + teste
+- ✅ CLI `detect_pass` → `targets.geojson`, `overview.png`, `chips.png`
+- ✅ Server web (deploy automat din `main`) + baza de date PocketBase, documentate în `AGENTS.md`
+
+## Făcut pe `hackathon-build`, de adus în `main`
+
+- 🟡 Recorder AIS live de la aisstream.io + stocare CSV zilnică (`shadowaudit/ais/`)
+- 🟡 Generator de trafic AIS sintetic (`SYNTH ...`, MMSI 900…, IMO invalid)
+- 🟡 Cross-reference AIS–radar (`xref.py`, `match_pass.py`): potrivite, ținte întunecate, AIS oprit, nave mari fără ecou radar
+- 🟡 Detectorul măsoară mărimea navei pe nucleul luminos
+- [ ] **Merge `hackathon-build` → `main`** (rulează mai întâi `pytest` local; `main` = producție)
+
+## De făcut
+
+### Date și pipeline
+- [ ] Înregistrăm AIS real peste Varna în timpul hackathonului (cât mai multe ore, să prindem trecerile S1)
+- [ ] Procesăm mai multe treceri Sentinel-1 peste Varna (istoric pe 30–90 de zile)
+- [ ] Zonă de interes Constanța (radar real + AIS simulat, etichetat clar)
+- [ ] Filtru pentru structuri fixe (platforme, geamanduri) care apar ca ținte false
+- [ ] Măști de ancoraje (să nu raportăm cozile din rada portului ca ship-to-ship)
+- [ ] Hotărâm distanța de coastă: README zice 250 m, codul folosește 400 m
+
+### Detecții forensice
+- [ ] Reguli AIS: goluri > 30 min, salturi imposibile, staționare suspectă
+- [ ] Ship-to-ship: două ținte la < 400 m în larg, cel puțin una fără AIS, în afara ancorajelor
+- [ ] Zone de bruiaj GNSS: multe nave cu anomalii în aceeași zonă în același timp
+- [ ] Infrastructură critică: coridoare de cabluri, conducte și platforme (EMODnet / TeleGeography / OSM) + alertă la staționare
+
+### Scor, istoric, dosar
+- [ ] Bază de istoric indexată pe IMO și pe celulă de hartă (colecții PocketBase, schema în `schema/*.json`)
+- [ ] Regula „fără date din viitor”: evenimentele intră la momentul procesării scenei
+- [ ] Motor de scor 0–100 cu ponderile din README
+- [ ] Hartă de hotspot-uri + prognoză de risc pe zone
+- [ ] Export dosar PDF/JSON (imagini radar, ID-uri de scenă, timestamp UTC, disclaimer)
+
+### Galileo
+- [ ] Hotărâm ce arătăm concret la demo (README: `[TBA]`)
+- [ ] Verificator de loguri OSNMA pe date de test reale + credit de până la −20 puncte
+
+### API și web
+- [ ] API FastAPI: `/api/v1/vessel/{imo}/audit`, `/hotspots`, `/dossier/{imo}.pdf`, `/osnma-verify`
+- [ ] `deploy/start.sh` + `fastapi`/`uvicorn` în `requirements.txt` (să nu mai apară pagina goală pe site)
+- [ ] Dashboard: căutare IMO, listă de pre-sosire, timeline radar, hartă cu hotspot-uri și infrastructură
+- [ ] Hotărâm stack-ul de frontend
+- [ ] Badge vizibil pe date: `REAL DATA` / `SIMULATED AIS` / `INJECTED`
+- [ ] Scenariu demo pentru IMO 9412830 (simulat, etichetat ca atare)
+
+### 💬 IDEE NOUĂ: de discutat în echipă ÎNAINTE de implementare (doar dacă mai avem timp)
+
+Propusă de Matei pe 2026-11-28. **Nu se implementează nimic până nu decide echipa.** Ce o susține și ce
+riscuri are: [research/09-idei-din-todo.md](research/09-idei-din-todo.md#idee-nouă-nave-recomandate-și-motor-de-căutare).
+
+- [ ] 💬 **Secțiunea „nave recomandate”:** lista navelor fără indicatori de risc în perioada auditată, ordonate după nivelul de siguranță
+- [ ] 💬 **Motor de căutare pentru companii:** firma caută o navă potrivită, nu doar verifică una pe care o are deja
+- [ ] 💬 **Potrivire cu tipul de marfă:** vrachier / tanc / container / general cargo, după ce are firma de transportat
+- [ ] 💬 **Model de plată:** plată per navă verificată SAU abonament care dă acces la navele recomandate (de ales unul sau ambele)
+- [ ] 💬 Decizie: intră în pitch ca roadmap sau rămâne doar notată?
+
+### Pitch și predare
+- [ ] Lămurim proveniența: README spune că refolosim `EyeintheSky`, `AGENTS.md` spune „cod scris în timpul evenimentului”
+- [ ] Unificăm README-ul din repo cu `ShadowAudit_README.md` (și corectăm numele de module: `s1/` vs `sar/`, `xref.py` vs `xref/match.py`)
+- [ ] Rezultate de validare (treceri procesate, detecții, rată de potrivire AIS–radar, precizie/recall pe scenarii)
+- [ ] Echipă și roluri, licență
+- [ ] Prețuri (min. 5 interviuri / scrisori de intenție), costuri cloud și AIS
+- [ ] Screenshot-uri, video demo de 3 min, pitch deck, link demo live

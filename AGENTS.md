@@ -205,3 +205,41 @@ data in any field you leave out.
 - Schema changes (new collection, new field, changed rule) go in the commit or PR message, and if a
   definition lives in `schema/*.json`, commit it.
 - Hackathon rule: code is written during the event. Public open-source libraries are fine.
+- Ideas marked 💬 in `TODO.md` are **not decided**: do not implement them until the team agrees.
+  Write them down in `TODO.md` and `research/09-idei-din-todo.md` and leave the code alone.
+
+## 4. Research: every claim has a source
+
+`research/` explains, for each module and each planned feature, **what it does, why it works and
+which tool it uses**, with a source behind every factual claim. The README, the pitch, the deck and
+the dossier only state things that `research/` backs. Start at `research/README.md`. The gaps that
+need the team are in `research/intrebari-deschise.md`. The files are in Romanian; keep writing them
+in Romanian.
+
+Every statement in `research/` carries one of these marks:
+
+| Mark | Meaning |
+|---|---|
+| ✅ | backed by a linked source (ESA/EUSPA/EMSA, ITU, EU Council, a peer-reviewed paper…) |
+| 🧮 | computed by us from public figures; the calculation is written out so anyone can redo it |
+| ⚠️ | sources disagree or only partly support it, and the text says how |
+| ❓ | a gap: no source found, or a decision the team still has to make |
+
+Practice for agents and devs:
+
+- **No guessing.** If you cannot find a source, write ❓ and add the question to
+  `research/intrebari-deschise.md`. Do not fill the gap with a plausible number. Ask the team.
+- **Link the primary source**: the ESA/Copernicus page, the ITU recommendation, the EU press
+  release or the paper, not a blog that quotes it. Vendor figures (Windward, Kpler…) are marked ⚠️
+  as vendor claims.
+- **State a parameter exactly as it is in the code** (`k_std = 5.0`, `gate_m = 800`, …) and name the
+  file. When you change a parameter or add a module, update its `research/` file in the same commit.
+- **Write limits next to strengths.** Example: Sentinel-1 detection drops sharply for small boats. The
+  jury will ask, and an answer we wrote down beats one we improvise.
+- **Dated facts carry their date** (sanctions totals, satellite status, quotas): they change.
+- **Prefer the CASSINI tools list** (https://www.cassini.eu/hackathons/node/104): Copernicus Data
+  Space Ecosystem, KINEIS, Galileo/OSNMA, FlyPix, APEx. When we use something else, say why in
+  `research/08-tool-uri-cassini.md`.
+- **Synthetic data stays synthetic**: `SYNTH` names, `synthetic=1`, MMSIs starting with 900 and IMO
+  numbers that fail the check digit (`shadowaudit/ais/imo.py`). Never attach an anomaly or a risk
+  score to a real, valid IMO in a demo. Check with `imo.is_valid()` first.
