@@ -27,8 +27,9 @@ What the server does with a new commit, in this order:
 3. **Run** the first of these that applies, under pm2 (restarted on crash and on reboot):
    - `deploy/start.sh` if it exists (`bash deploy/start.sh`), otherwise
    - `npm start` if `package.json` has a `start` script, otherwise
-   - a static file server for the first of `dist/`, `build/`, `public/`, `site/`, or the repo root
-     that contains an `index.html`.
+   - a static file server for the first of `dist/`, `build/`, `public/`, `site/` that contains an
+     `index.html`. Never the repo root: the app folder holds `.env.local` with the server's secrets,
+     so a server you write in `deploy/start.sh` must not serve the app root either.
    - Nothing applies → the server shows a placeholder page. That is the state today: `main` holds
      the detection pipeline (a CLI), not a web app.
 
