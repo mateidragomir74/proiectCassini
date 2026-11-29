@@ -282,7 +282,7 @@ async function init() {
     for (const [el, anchor, ox, oy, base] of tagAnchors) {
       if (!el) continue;
       v.copy(anchor).applyMatrix4(world.matrixWorld).project(camera);
-      el.style.transform = `translate3d(${b.x + (v.x * 0.5 + 0.5) * b.w + ox}px, ${b.y + (-v.y * 0.5 + 0.5) * b.h + oy}px, 0) ${base}`;
+      el.style.transform = `translate3d(${b.x + (v.x * 0.5 + 0.5) * b.w + ox}px, ${b.y + (-v.y * 0.5 + 0.5) * b.h + oy}px, 0) ${base} rotate(0.02deg)`;   // the tiny rotation stops Chrome snapping the layer to whole pixels
     }
 
     dirty = false;
