@@ -25,6 +25,9 @@ Lucruri pe care nu le-am putut verifica din cod sau din surse publice. Fiecare a
 ## Piață
 
 13. **Niciun interviu sau scrisoare de intenție încă** (TODO cere minimum 5). Nu am nicio sursă despre cât ar plăti un client B2B.
+    - *Parțial, 2026-11-29:* avem acum prețuri publice pentru doi concurenți (Windward pe AWS Marketplace: 29.000 $ pe utilizator pe an, preț de listă; TankerTrackers: 12.000 $ și 50.000 $ pe an) și **prețul din pitch: 1.000 € pe lună pe client (12.000 € pe an), cu piloți gratuiți în primele 3 luni**. Detalii și limite în [07](07-problema-si-piata.md#prețul-din-pitch-2026-11-29). O variantă anterioară (4.900 € pe an pentru 50 de nave + 99 € pe raport) e păstrată acolo ca alternativă neadoptată.
+    - Rămâne deschis: ce ar plăti de fapt un asigurător, trader sau bancă regională (niciun buget pe navă găsit); niciun preț public pe raport de navă; oferta de AIS cu drept de revânzare: slide-ul estimează ~800 € pe lună, fără sursă.
+    - De întrebat în interviuri: „Verificați aceleași nave în mod repetat sau de fiecare dată altă navă?”, „Câți oameni ar folosi unealta?”, „Ce plătiți azi și cui?”
 14. **Clientul țintă:** bancă (trade finance), asigurător P&I, trader sau port? Pitch-ul se schimbă în funcție de el.
 15. **Revizita Sentinel-1:** răspuns măsurat, ~2,3 treceri pe săptămână peste Varna (10 scene în 30 de zile, la ~04:13 și ~15:59 UTC) ([01](01-sentinel1-date.md)). Rămâne întrebarea: e suficient pentru clientul ales?
 
@@ -38,7 +41,7 @@ Lucruri pe care nu le-am putut verifica din cod sau din surse publice. Fiecare a
 
 19. **O facem deloc?** Și dacă da, intră în pitch ca roadmap sau în demo?
 20. **„Recomandat” vs. „fără indicatori de risc”:** ce formulare folosim, ca să nu ne asumăm răspunderea pentru o navă despre care nu știm tot?
-21. **Plată per navă, abonament sau ambele?** Din ce interviuri scoatem răspunsul?
+21. **Plată per navă, abonament sau ambele?** Din ce interviuri scoatem răspunsul? *2026-11-29: pitch-ul și site-ul folosesc abonament cu preț fix pe client (1.000 € pe lună). Alternativa pe număr de nave urmărite + raport unic e în [07](07-problema-si-piata.md#variantă-anterioară-de-preț-propunere-din-2026-11-29-neadoptată).*
 22. **De unde luăm tipul de marfă / capacitatea navei**, dincolo de categoria grosieră din AIS?
 
 ## AI: scor învățat din sancțiunile UE (ales pe 2026-11-28, [09](09-idei-din-todo.md))

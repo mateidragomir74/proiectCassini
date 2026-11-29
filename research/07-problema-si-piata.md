@@ -62,9 +62,50 @@ Sursa: Follow the Money, D. Tokmetzis, J. Pinster, B. Schohaus, *„Russia's dar
 | Cine | Ce | Acces |
 |---|---|---|
 | **EMSA, Copernicus Maritime Surveillance** | detecție de nave din SAR + corelare AIS, livrare în ~30 de minute ([EMSA](https://emsa.europa.eu/csn-menu.html)) | ✅ **acces restricționat** la utilizatori autorizați, activat la cerere. Adică autorități, nu firme private (B2G). **Gol de piață pentru B2B** |
-| Windward, Kpler, Spire, Lloyd's List Intelligence | analiză de risc maritim, nave întunecate, STS | comerciale. ❓ prețurile nu sunt publice, n-am o sursă |
+| Windward, Kpler, Spire, Lloyd's List Intelligence | analiză de risc maritim, nave întunecate, STS | comerciale. Preț de listă public doar la Windward; restul cer „contact sales” (vezi [Prețuri publice](#prețuri-publice-ale-concurenței-căutare-din-2026-11-29)) |
+| TankerTrackers | urmărire de tancuri cu imagini satelitare și fotografii de la mal; hartă „dark fleet”, alerte de manipulare AIS | comercial, **prețuri publice** (vezi mai jos). Doar tancuri |
+| Ursa Space | detecție de nave întunecate din SAR, corelată cu AIS; monitorizare la comandă ([Ursa Space](https://ursaspace.com/node/1061)) | comercial, fără preț public (pagină citită pe 2026-11-29) |
+| Dryad Global | screening de sancțiuni pe nave, vândut pe trepte de 50 / 500 / nelimitat verificări pe lună ([Dryad Global](https://www.dryadglobal.com/sanctions-screening)) | comercial, fără preț public (pagină citită pe 2026-11-29). Singurul exemplu citit de **ambalare** a verificării pe navă |
+| RightShip | vetting de nave și scor de siguranță pentru navlositori ([RightShip](https://rightship.com/solutions/shipowner/vessel-health-check)) | comercial, fără preț public (pagină citită pe 2026-11-29). Nu folosește radar, din ce scrie pe pagină |
+| Skylight (Allen Institute for AI) | detecție de nave întunecate din Sentinel-1 ([Skylight](https://www.skylight.global/)) | gratuit, dar doar pentru guverne, organizații regionale și ONG-uri (pagină citită pe 2026-11-29) |
 | Global Fishing Watch | detecții SAR + AIS, focus pe pescuit | gratuit, non-profit |
 | KINEIS + LuxSpace | `Kintrust'63` estimează poziția navei din semnalul AIS însuși, nu din GNSS-ul navei, ca să detecteze spoofing ([AJOT](https://www.ajot.com/news/lloyds-list-intelligence-builds-ais-data-leadership-with-new-kineis-partnership)) | comercial. KINEIS e pe lista CASSINI |
+
+- ⚠️ Văzute doar în rezumatul căutării, pagina necitită: Vantor Maritime Sentry (fuziune SAR + optic + AIS) și proiecte finanțate de ESA cu idei apropiate (NEPTUNE, EO-VTI, Vake / Windjammer). Niciunul cu preț public.
+- ❓ Nu am găsit niciun startup regional (Marea Neagră sau estul Mediteranei) care face asta. Absența dintr-o căutare nu e dovadă că nu există.
+
+## Prețuri publice ale concurenței (căutare din 2026-11-29)
+
+Două treceri anterioare pe site-urile vânzătorilor nu găsiseră niciun preț. Pe 29 nov am căutat acolo unde prețurile scapă: marketplace-uri cloud, pagini de FAQ, achiziții publice. Monedele sunt cele de pe pagini; **nu am convertit nimic** (nu avem un curs cu sursă).
+
+### Citite direct pe pagină (verificate în browser pe 2026-11-29)
+
+- ✅ **Windward, „Trading and Shipping Maritime AI platform”: 29.000,00 $ pe 12 luni, pe „platform user”** ([AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-poyecpezfq2ee)). ⚠️ E **preț de listă**; pagina spune că termenii se negociază prin „private offer”, deci prețul real plătit poate fi altul. Se citează mereu cu cele trei precizări: pe utilizator, preț de listă, ofertă privată.
+- ✅ **Windward, „Government and Public Sector Maritime AI Platform”: 500.000,00 $ pe 12 luni** ([AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-cwdul7vkstyoa)). Scară guvernamentală, nu e comparabil cu clientul nostru.
+- ✅ **TankerTrackers** ([FAQ](https://tankertrackers.com/faq/entry/what-products-and-services-are-available)):
+  - **Corporate Lite: 12.000 $ pe an**, 3 licențe. Nu arată identitatea navelor în rapoarte și nu are căutare pe navă.
+  - **Corporate: 50.000 $ pe an sau 5.000 $ pe lună**, 10 licențe. Are pagini pe navă, harta „dark fleet”, alerte de manipulare AIS. Pagina spune că e gândit pentru clienți guvernamentali și de tip P&I.
+  - ⚠️ Doar tancuri. Pagina spune „satellite imagery”, fără să precizeze tipul; că ar fi optice (Planet) am văzut doar într-un rezumat de căutare.
+
+### Văzute doar în rezumatul căutării (pagina nu s-a deschis)
+
+- ⚠️ Reînnoiri de abonamente la instituții publice britanice: Lloyd's List Seasearcher 13.673,25 £ (ian 2021 – ian 2022); „Sea Searcher Premium” 36.785 £ cu TVA pe doi ani (sep 2025 – sep 2027); S&P Global 19.942,70 £ fără TVA (apr 2025, produsul nu e numit). Site-urile de achiziții au răspuns cu 403, deci cifrele **nu sunt verificate pe pagină**.
+- ⚠️ Windward, raport anual 2023: ACV 34,5 mil. $ la ~200 de clienți, din care 10,5 mil. $ de la 156 de clienți comerciali. 🧮 10,5 mil. / 156 ≈ 67.000 $ pe client comercial. PDF-ul nu s-a deschis; cifra **nu intră în pitch** până nu îl citim.
+- ⚠️ Afirmația „20.000–80.000 $ pe an” pentru Windward / Pole Star apare doar într-o listare care a dat 404. Nu o folosim. La fel, „75.000 $+ pe an” și „de 10 ori mai ieftin” rămân retrase.
+
+### Fără preț public (pagini citite, „contact sales”)
+
+Pole Star PurpleTRAC și On Demand, Lloyd's List Seasearcher, S&P Maritime Intelligence Risk Suite, Kpler și MarineTraffic Enterprise, Spire Maritime, ICEYE, KSAT, OceanMind.
+
+### Ce NU sunt comparabile
+
+Urmărirea de nave pentru consumatori (de exemplu VesselFinder Satellite, 119 € pe lună, „individual use”, [pagina de prețuri](https://www.vesselfinder.com/get-premium)) și screeningul de entități (ComplyAdvantage, OpenSanctions) au prețuri publice mici, dar nu sunt verificări de comportament al navei. Nu le prezentăm ca preț al unui concurent.
+
+### Ce lipsește
+
+- ❓ **Niciun preț public pe raport de navă**, la niciun vânzător.
+- ❓ **Podeaua de cost e necunoscută**: nu avem ofertă pentru AIS satelitar cu drept de revânzare. VesselFinder vinde credite API (5.000 de credite la 175 EUR, [pagina API](https://www.vesselfinder.com/vessel-positions-api), verificat în browser pe 2026-11-29), dar nu am găsit pe pagină nimic despre revânzare sau produse derivate. Datele GFW sunt doar pentru uz necomercial ([09](09-idei-din-todo.md)).
+- ❓ Nu am ajuns la: prețurile planurilor MarineTraffic (în spatele unui comutator), Starboard (pagina de prețuri a dat 404 la a doua citire), Geollect, Kayrros, Sayari, MyShipTracking (403).
 
 ## Cine ar plăti (B2B)
 
@@ -73,3 +114,37 @@ Sursa: Follow the Money, D. Tokmetzis, J. Pinster, B. Schohaus, *„Russia's dar
 - dacă un client ar accepta un produs cu revizită de câteva zile, nu în timp real.
 
 Ce putem spune cu sursă: sancțiunile se aplică pe nave anume (listă publică, 670+), iar cei care asigură, finanțează sau încarcă o navă sancționată au o expunere legală. ✅ Documentat în circularele P&I ([Gard](https://www.gard.no/en/circulars/07-2026-eu-sanctions-21st-sanctions-package-against-russia/), [Skuld](https://www.skuld.com/topics/legal/sanctions/russia/eu-sanctions-21st-sanctions-package-against-russia/)).
+
+- ⚠️ Singura cifră de buget găsită (căutare din 2026-11-29): un raport sponsorizat de Marcura dă 1.500–3.500 (moneda nu e precizată în articol) cost de onboarding și KYC **pe contrapartidă** ([MarineLink](https://www.marinelink.com/news/rising-sanctions-compliance-complexity-536506)). E costul unui proces intern, nu prețul unui produs, și e pe contrapartidă, nu pe navă.
+
+## Prețul din pitch (2026-11-29)
+
+Sursa: slide-ul „Business Model & Unit Economics” din deck-ul de pitch, trimis de Andrei pe 2026-11-29. Același preț e afișat pe site, în secțiunea „Pricing” din `public/index.html`.
+
+- **Preț: 1.000 € pe lună pe client**, B2B SaaS pentru bănci, asigurători și porturi. 🧮 12 × 1.000 € = 12.000 € pe an.
+- **Lunile 1–3: piloți gratuiți.** Din luna 4: vânzare directă B2B.
+- **Costuri lunare din slide: ~1.000 €**, din care sub 200 € servere CPU (date Sentinel-1 gratuite, fără GPU) și ~800 € flux comercial de AIS istoric.
+  - ❓ Nu am văzut nicio ofertă de la un furnizor de AIS pentru cei ~800 € și nicio măsurătoare pentru cei sub 200 €. Până apare o sursă, sunt estimări ale echipei. Contează și dacă oferta de AIS permite revânzarea sau produse derivate (vezi „Ce lipsește” mai sus).
+- **Prag din slide:** 1 client acoperă infrastructura. 🧮 1.000 € venit față de ~1.000 € cost pe lună, deci fără marjă la primul client. „5 clienți = salariile echipei” ❓ depinde de o cifră de salarii pe care nu o avem scrisă nicăieri.
+- ⚠️ **De corectat în slide:** scrie „Enterprise competitors: Windward, Kpler, €30,000+ / year”. Ce am putut verifica e **29.000 $ pe 12 luni pe utilizator, preț de listă**, la Windward (în dolari, nu euro; vezi „Prețuri publice” mai sus). Pentru **Kpler nu există niciun preț public**. Formulare susținută de sursă: „Windward: 29.000 $ pe utilizator pe an (preț de listă, AWS Marketplace)”. Site-ul folosește deja cifrele verificate.
+- ⚠️ La 12.000 € pe an, prețul nostru e egal ca cifră cu TankerTrackers Corporate Lite (12.000 $ pe an), care însă nu arată identitatea navelor. Comparația de pe site e cu planurile la nivel de navă (29.000 $ pe utilizator, 50.000 $), în monede diferite, **fără multiplu**.
+- ❓ Prețul nu e validat cu niciun client ([intrebari-deschise.md](intrebari-deschise.md), întrebarea 13).
+- ⚠️ Scorul învățat pe date GFW nu poate face parte dintr-un produs plătit cât timp întrebarea despre termeni e deschisă ([intrebari-deschise.md](intrebari-deschise.md), 34 și 36).
+
+## Variantă anterioară de preț (propunere din 2026-11-29, neadoptată)
+
+❓ Propunere făcută înainte ca echipa să aleagă prețul din pitch. Rămâne aici ca alternativă de testat în interviuri, nu ca preț al produsului. Modelul de plată e încă marcat 💬 în `TODO.md`.
+
+- **Model propus:** abonament anual, cu preț după numărul de nave urmărite, plus raport unic plătit ca ușă de intrare. Nu pe utilizator.
+  - De ce abonament: o singură trecere Sentinel-1 e o fotografie; o navă urmărită adună dovezi trecere după trecere. Costurile (procesarea fiecărei treceri, fluxul AIS) sunt fixe, deci au nevoie de venit recurent.
+  - De ce pe navă și nu pe utilizator: echipele de conformitate ale firmelor regionale au 1–3 oameni (❓ presupunere, de verificat în interviuri), iar valoarea crește cu flota. ✅ Windward taxează pe „platform user”, iar planurile TankerTrackers au preț fix cu un număr limitat de licențe incluse, 3 sau 10 (sursele de mai sus), deci „utilizatori nelimitați” e o diferență vizibilă.
+  - De ce și raport unic: traderul care verifică o navă înainte de un charter nu semnează un contract anual ca să încerce.
+- **Cifre propuse:** **4.900 € pe an pe companie**, până la 50 de nave urmărite în Marea Neagră, utilizatori nelimitați; **99 € pe raport unic**.
+  - 🧮 4.900 € / 50 de nave = 98 € pe navă pe an. Raportul unic (99 €) costă cât o navă urmărită un an întreg, deci cine verifică des trece pe abonament: 50 de rapoarte unice = 4.950 €.
+  - ⚠️ Abonamentul e sub prețurile citite pentru unelte la nivel de navă (29.000 $ pe utilizator la Windward, 50.000 $ la TankerTrackers Corporate), dar comparația e între monede și produse diferite. **Nu afirmăm un multiplu** („de N ori mai ieftin”).
+  - ❓ Pentru raportul unic nu există niciun comparabil.
+- **Riscuri:**
+  - ❓ Fără oferta de AIS satelitar nu știm dacă prețul acoperă costul. Nu promitem o marjă.
+  - ⚠️ Scorul învățat pe date GFW nu poate face parte dintr-un produs plătit cât timp întrebarea despre termeni e deschisă ([intrebari-deschise.md](intrebari-deschise.md), 34 și 36). Prețul acoperă verificarea radar–AIS și dosarul.
+  - ❓ Un preț prea mic poate citi „jucărie” la un cumpărător de conformitate. De testat în interviuri.
+- **Întrebarea care confirmă sau infirmă modelul:** „Verificați aceleași nave în mod repetat sau de fiecare dată altă navă?”
