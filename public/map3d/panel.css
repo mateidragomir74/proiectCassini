@@ -65,7 +65,7 @@
 .m3d-panel .mp-search:focus-visible { outline-offset: 1px; }
 .m3d-panel .mp-status { margin: 6px 2px 8px; font: 400 11.5px var(--p-mono); color: var(--p-muted); min-height: 17px; }
 .m3d-panel .mp-vlist { flex: 1 1 0; min-height: 96px; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 12px; border: 1px solid var(--p-line); border-radius: 8px; background: var(--p-abyss); }
-.m3d-panel .mp-vessels.has-detail .mp-vlist { flex: 0 0 188px; }
+.m3d-panel .mp-vessels.has-detail .mp-vlist { flex: 0 0 156px; }
 .m3d-panel .mp-vlist li { border-bottom: 1px solid var(--p-line); }
 .m3d-panel .mp-vlist li:last-child { border-bottom: 0; }
 .m3d-panel .mp-vlist .mp-empty { padding: 14px 12px; }

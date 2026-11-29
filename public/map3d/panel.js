@@ -1,8 +1,8 @@
 // Left panel of the 3D audit page: alerts of every pass, and the vessel lookup. DOM only, no three.js.
 // createPanel(host, { onSelectAlert, onSelectVessel, onSignal, onPlay }) -> panel (see the plan, Unit C).
-import { filterVessels } from "./catalog.js";
+import { searchVessels as filterVessels } from "./data.js";
 
-function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const LEVELS = ["critical", "high", "medium", "low"];
 const levelOf = (l) => { const s = String(l || "").toLowerCase(); return LEVELS.includes(s) ? s : "low"; };
 const words = (s) => String(s || "").replace(/_/g, " ");
