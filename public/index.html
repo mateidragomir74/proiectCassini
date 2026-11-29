@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>document.documentElement.classList.add("js");window.radarFallbackTimer=setTimeout(function(){document.documentElement.classList.add("radar-fallback")},8000);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShadowAudit · Radar-checked vessel history</title>
 <meta name="description" content="ShadowAudit checks what a ship says on AIS against what Copernicus Sentinel-1 radar actually saw. Know before you finance, insure or berth it.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="modulepreload" href="landing-radar.js?v=20261129c">
+<link rel="modulepreload" href="vendor/three.module.min.js?v=0.170.0">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{
@@ -219,8 +222,8 @@ footer.foot{border-top:1px solid var(--line);padding:2rem 0;font-size:.78rem;col
 footer.foot p{margin:.3rem 0}
 
 /* reveal: one gentle fade per block, no scroll-jacking */
-.reveal{opacity:0;transform:translateY(14px);transition:opacity .45s ease-out,transform .45s ease-out}
-.reveal.in{opacity:1;transform:none}
+.js .reveal{opacity:0;transform:translateY(14px);transition:opacity .45s ease-out,transform .45s ease-out}
+.js .reveal.in{opacity:1;transform:none}
 
 /* ---------- responsive ---------- */
 @media (max-width:1180px){
@@ -241,14 +244,34 @@ footer.foot p{margin:.3rem 0}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
   .mk.sus::before{animation:none}
-  .reveal{opacity:1;transform:none;transition:none}
+  .js .reveal{opacity:1;transform:none;transition:none}
   .btn{transition:none}
 }
 
 /* ---------- 3D radar (landing-radar.js) ---------- */
-.radar-gl{position:absolute;left:-14%;top:-12%;width:128%;height:124%;z-index:0;cursor:grab;touch-action:pan-y}
+.radar-gl{position:absolute;left:-14%;top:-12%;width:128%;height:124%;z-index:0;cursor:grab;touch-action:pan-y;
+  opacity:0;transition:opacity .45s ease-out}
+.screen.gl .radar-gl{opacity:1}
+.screen:not(.gl) .radar-gl{pointer-events:none}
+/* while the 3D view loads (JS on, no fallback yet): no flat image, markers or box, only HUD on a dark glow */
+html.js:not(.radar-fallback) .screen:not(.gl){border-radius:0;box-shadow:none}
+html.js:not(.radar-fallback) .screen:not(.gl) > img,
+html.js:not(.radar-fallback) .screen:not(.gl) svg.trail,
+html.js:not(.radar-fallback) .screen:not(.gl) .mk,
+html.js:not(.radar-fallback) .screen:not(.gl) .tag{visibility:hidden}
+html.js:not(.radar-fallback) .screen:not(.gl)::after{display:none}
+html.js:not(.radar-fallback) .screen::before{
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(10,49,64,.55),rgba(6,35,48,.3) 60%,transparent);
+  transition:opacity .45s ease-out
+}
+html.js .screen.gl::before{opacity:0}
+@media (prefers-reduced-motion:reduce){.radar-gl,html.js:not(.radar-fallback) .screen::before{transition:none}}
 .screen.gl > img,.screen.gl svg.trail,.screen.gl .mk,.screen.gl::after{display:none}
 .screen.gl .tag{pointer-events:none;left:0;top:0;transform:translateY(-50%);will-change:transform}
+.screen.gl .tag{animation:tag-in .45s ease-out both}   /* labels fade in with the canvas */
+@keyframes tag-in{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.screen.gl .tag{animation:none}}
 .radar-tip{
   position:absolute;z-index:4;pointer-events:none;font:500 .74rem/1.45 var(--mono);color:var(--text);
   background:rgba(3,18,26,.92);border-left:3px solid var(--sea);border-radius:6px;box-shadow:var(--shadow);padding:.4rem .6rem;max-width:240px
@@ -496,8 +519,7 @@ footer.foot p{margin:.3rem 0}
   </div>
 </footer>
 
-<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js"}}</script>
-<script type="module" src="landing-radar.js?v=20261129b"></script>
+<script type="module" src="landing-radar.js?v=20261129c" onerror="document.documentElement.classList.add('radar-fallback')"></script>
 <script>
 // Estimated Sentinel-1 passes over Varna (pitch/03_dovada_noastra_varna.md; confirm with detect_pass --list)
 const PASSES = [

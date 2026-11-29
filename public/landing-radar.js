@@ -1,15 +1,37 @@
 // Interactive 3D radar for the landing page hero (three.js, no build step).
-// The static <img> + HTML markers in .screen stay as the fallback; this script only
-// takes over (adds .gl) once WebGL is up.
-import * as THREE from "three";
-
+// The static <img> + HTML markers in .screen stay as the fallback: CSS hides them while
+// this loads; it adds .gl once the first frame is drawn, or html.radar-fallback if 3D fails.
+const html = document.documentElement;
 const screen = document.querySelector(".screen");
 const img = screen?.querySelector("img");
-if (screen && img) init().catch(err => console.warn("radar 3D off:", err));
+
+function giveUp(err) {
+  console.warn("radar 3D off:", err);
+  clearTimeout(window.radarFallbackTimer);
+  html.classList.add("radar-fallback");
+}
+
+if (screen && img) init().catch(giveUp);
+else giveUp("no .screen or radar image");
 
 async function init() {
   const canvasTest = document.createElement("canvas");
-  if (!(canvasTest.getContext("webgl2") || canvasTest.getContext("webgl"))) return;
+  const testGl = canvasTest.getContext("webgl2") || canvasTest.getContext("webgl");
+  if (!testGl) throw new Error("no WebGL");
+  testGl.getExtension("WEBGL_lose_context")?.loseContext();   // free the throwaway context
+
+  // dynamic import so a failed download rejects init() (and shows the fallback);
+  // same URL as the <link rel="modulepreload"> in index.html, so it is fetched once
+  const THREE = await import("./vendor/three.module.min.js?v=0.170.0");
+
+  // reuse the page's <img> as the texture: no second radar.jpg request
+  if (!img.complete) await new Promise((ok, fail) => {
+    img.addEventListener("load", ok, { once: true });
+    img.addEventListener("error", () => fail(new Error("radar image failed")), { once: true });
+  });
+  if (!img.naturalWidth) throw new Error("radar image failed");
+  // decode() can stall while the page is not rendering (background tab), so do not wait on it for long
+  await Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 300))]);
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const W = 1800 / 1383;                     // plane width; height is 1
@@ -47,7 +69,8 @@ async function init() {
   const world = new THREE.Group();           // rotated by drag (yaw)
   scene.add(world);
 
-  const tex = await new THREE.TextureLoader().loadAsync(img.currentSrc || img.src);
+  const tex = new THREE.Texture(img);
+  tex.needsUpdate = true;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
   // ---------- radar plane with sweep shader ----------
@@ -142,8 +165,16 @@ async function init() {
   // ---------- HTML labels projected onto the 3D scene ----------
   const tags = screen.querySelectorAll(".tag");
   const tagAnchors = [[tags[0], beacon.position, 0, -12, "translate(-50%, -100%)"], [tags[1], AIS_OFF, 12, 10, "translateY(-50%)"]];
-  for (const [el] of tagAnchors) if (el) { el.style.left = "0"; el.style.top = "0"; }   // drop the static % fallback; position comes from transform
+  const tagStyles = [...tags].map(el => el.getAttribute("style"));   // static % fallback, restored if WebGL dies
   // labels use transform (sub-pixel) not left/top (whole px); tags[0] sits above the beacon, clear of T002-T004
+  function placeTags() {
+    const b = { w: canvas.clientWidth, h: canvas.clientHeight, x: canvas.offsetLeft, y: canvas.offsetTop };
+    for (const [el, anchor, ox, oy, base] of tagAnchors) {
+      if (!el) continue;
+      v.copy(anchor).applyMatrix4(world.matrixWorld).project(camera);
+      el.style.transform = `translate3d(${b.x + (v.x * 0.5 + 0.5) * b.w + ox}px, ${b.y + (-v.y * 0.5 + 0.5) * b.h + oy}px, 0) ${base} rotate(0.02deg)`;   // the tiny rotation stops Chrome snapping the layer to whole pixels
+    }
+  }
   const tip = document.createElement("div");
   tip.className = "radar-tip";
   tip.hidden = true;
@@ -237,12 +268,12 @@ async function init() {
   }
   // touch: a tap shows the tooltip (or opens the report); swipes scroll the page as usual
   canvas.addEventListener("click", e => { if (e.pointerType === "touch" || e.detail === 0) click(e); });
-  canvas.addEventListener("dblclick", () => { tYaw = 0; tPitch = REST_PITCH; dirty = true; });
+  canvas.addEventListener("dblclick", () => { tYaw = 0; tPitch = REST_PITCH; dirty = true; kick(); });
 
   // ---------- loop (paused off-screen and in background tabs) ----------
   let visible = true, last = performance.now(), sweep = 1.2, t = 0;
-  let running = false;
-  const kick = () => { if (!running) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
+  let running = false, lost = false;
+  const kick = () => { if (!running && !lost) { running = true; last = performance.now(); requestAnimationFrame(frame); } };
   new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) kick(); })
     .observe(screen);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) kick(); });
@@ -250,6 +281,7 @@ async function init() {
 
   const TWO_PI = Math.PI * 2;
   function frame(now) {
+    if (lost) { running = false; return; }
     const dt = THREE.MathUtils.clamp((now - last) / 1000, 0, 0.05);   // rAF time can precede performance.now()
     last = now;
     if (!reduced) { t += dt; sweep = (sweep + dt * 0.9) % TWO_PI; }
@@ -277,13 +309,7 @@ async function init() {
     runner.visible = run < 1;
 
     renderer.render(scene, camera);
-
-    const b = { w: canvas.clientWidth, h: canvas.clientHeight, x: canvas.offsetLeft, y: canvas.offsetTop };
-    for (const [el, anchor, ox, oy, base] of tagAnchors) {
-      if (!el) continue;
-      v.copy(anchor).applyMatrix4(world.matrixWorld).project(camera);
-      el.style.transform = `translate3d(${b.x + (v.x * 0.5 + 0.5) * b.w + ox}px, ${b.y + (-v.y * 0.5 + 0.5) * b.h + oy}px, 0) ${base} rotate(0.02deg)`;   // the tiny rotation stops Chrome snapping the layer to whole pixels
-    }
+    placeTags();
 
     dirty = false;
     const settling = Math.abs(tYaw - yaw) + Math.abs(tPitch - pitch) > 1e-4;
@@ -291,7 +317,24 @@ async function init() {
     else running = false;
   }
 
+  canvas.addEventListener("webglcontextlost", e => {
+    e.preventDefault();
+    lost = true;
+    screen.classList.remove("gl");
+    tags.forEach((el, i) => tagStyles[i] == null ? el.removeAttribute("style") : el.setAttribute("style", tagStyles[i]));
+    tip.hidden = true;
+    giveUp("WebGL context lost");
+  });
+
+  // first frame fully ready before anything is shown: shaders compiled, one frame drawn, labels placed.
+  // Works the same if the 8 s fallback already showed: the canvas then fades in over it.
   fit();
+  placeCamera();
+  renderer.compile(scene, camera);
+  renderer.render(scene, camera);
+  for (const [el] of tagAnchors) if (el) { el.style.left = "0"; el.style.top = "0"; }   // drop the static % position; it comes from transform
+  placeTags();
+  clearTimeout(window.radarFallbackTimer);
   screen.classList.add("gl");
   kick();
   // reduced motion: re-render on drag/resize only
