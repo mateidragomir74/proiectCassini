@@ -1,0 +1,28 @@
+{
+  "name": "vessels",
+  "type": "base",
+  "listRule": "", "viewRule": "", "createRule": null, "updateRule": null, "deleteRule": null,
+  "fields": [
+    { "name": "imo", "type": "text", "required": true },
+    { "name": "mmsi", "type": "number", "required": true },
+    { "name": "name", "type": "text" },
+    { "name": "vessel_type", "type": "text" },
+    { "name": "declared_length_m", "type": "number" },
+    { "name": "synthetic", "type": "bool" },
+    { "name": "data_mode", "type": "text" },
+    { "name": "risk_score", "type": "number" },
+    { "name": "risk_tier", "type": "select", "values": ["low", "medium", "high", "critical"], "maxSelect": 1 },
+    { "name": "finding", "type": "text" },
+    { "name": "scene", "type": "text" },
+    { "name": "acquired", "type": "date" },
+    { "name": "ais_position", "type": "geoPoint" },
+    { "name": "radar_position", "type": "geoPoint" },
+    { "name": "explanation", "type": "text" },
+    { "name": "signals", "type": "json" },
+    { "name": "sar_evidence", "type": "json" },
+    { "name": "ais_track", "type": "json" },
+    { "name": "created", "type": "autodate", "onCreate": true },
+    { "name": "updated", "type": "autodate", "onCreate": true, "onUpdate": true }
+  ],
+  "indexes": ["CREATE UNIQUE INDEX idx_vessels_imo ON vessels (imo)", "CREATE INDEX idx_vessels_mmsi ON vessels (mmsi)"]
+}
