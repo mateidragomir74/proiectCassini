@@ -172,6 +172,9 @@ img{display:block;max-width:100%}
 /* ---------- below the screen ---------- */
 .wrap{max-width:1180px;margin:0 auto;padding:0 clamp(1rem,3vw,2rem)}
 section.block{padding:clamp(3.5rem,7vw,6rem) 0}
+.demo-video{margin:0;border-radius:var(--radius);overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);background:var(--abyss);aspect-ratio:16/9}
+.demo-video video{display:block;width:100%;height:100%}
+.demo-cap{margin:.8rem 0 0;font:400 .8rem/1.4 var(--mono);color:var(--muted)}
 .block h2{font-size:clamp(1.6rem,2.6vw,2.4rem);line-height:1.15;letter-spacing:-.02em;margin:.7rem 0 1rem;max-width:22ch;text-wrap:balance}
 .lead{color:var(--muted);max-width:62ch;margin:0 0 2rem}
 .src{font-size:.78rem;color:var(--muted)}
@@ -423,6 +426,21 @@ html.js .screen.gl::before{opacity:0}
       </div>
     </div>
   </aside>
+</section>
+
+<!-- ===== DEMO VIDEO ===== -->
+<section class="block" id="demo">
+  <div class="wrap">
+    <span class="eyebrow reveal">20-second demo</span>
+    <h2 class="reveal">One lookup. The radar settles it.</h2>
+    <figure class="demo-video reveal">
+      <video controls playsinline preload="none" poster="media/shadowaudit-lookup.jpg" aria-label="Demo: looking up SYNTH TANKER 77 in the ShadowAudit audit view">
+        <source src="media/shadowaudit-lookup.mp4" type="video/mp4">
+        <a href="media/shadowaudit-lookup.mp4">Download the demo video (MP4)</a>
+      </video>
+    </figure>
+    <p class="demo-cap">Real Sentinel-1 radar (11 Nov 2026), simulated AIS. SYNTH TANKER 77 is a synthetic vessel. <a href="app.html?vessel=9007777" style="color:var(--ocean-soft)">Try the same lookup</a></p>
+  </div>
 </section>
 
 <!-- ===== PROBLEM ===== -->
