@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="modulepreload" href="vendor/three.module.min.js?v=0.170.0">
-<link rel="stylesheet" href="map3d.css">
-<link rel="stylesheet" href="map3d/panel.css">
+<link rel="stylesheet" href="map3d.css?v=20261129d">
+<link rel="stylesheet" href="map3d/panel.css?v=20261129d">
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js?v=0.170.0" } }</script>
 </head>
 <body>
@@ -44,13 +44,16 @@
   const motion = q.get("motion") === "reduce" ? "reduce" : "";
   const host = document.getElementById("scene");
   try {
-    const { mountMap3d } = await import("./map3d/main.js");
+    const { mountMap3d } = await import("./map3d/main.js?v=20261129d");
     window.__map3d = await mountMap3d(host, {
       fail, motion, root: document, panelHost: document.getElementById("panel"), vessel: q.get("vessel") || "", alertKey: q.get("alert") || "",
     });
   } catch (err) {
     console.error(err);
-    host.innerHTML = '<div class="m3d-nogl" role="alert">This view could not start. <a href="classic.html">Open the classic map.</a></div>';
+    host.innerHTML = '<div class="m3d-nogl" role="alert">This view could not start. <a href="classic.html">Open the classic map.</a><small class="m3d-err"></small></div>';
+    const detail = host.querySelector(".m3d-err");
+    detail.textContent = String((err && (err.message || err)) || "unknown error").slice(0, 300);
+    detail.style.cssText = "display:block;margin-top:10px;font:12px/1.4 'JetBrains Mono',monospace;opacity:.7";
   }
 </script>
 </body>

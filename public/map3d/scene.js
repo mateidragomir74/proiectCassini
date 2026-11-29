@@ -3,8 +3,8 @@
 // showStory(steps, index, t) is a pure function of its arguments; steps = null shows the radar fully revealed, no story visuals.
 import * as THREE from "three";
 import { OrbitControls } from "../vendor/OrbitControls.js";
-import { project, PLANE_W, unitsPerKm, haversineKm } from "./geo.js";
-import { targetText, aisText } from "./data.js";
+import { project, PLANE_W, unitsPerKm, haversineKm } from "./geo.js?v=20261129d";
+import { targetText, aisText } from "./data.js?v=20261129d";
 
 export const COLORS = { matched: 0x2fbf62, dark: 0xe5484d, suspect: 0xf08a24, spoofed: 0xf08a24, fixed: 0x8a5cd6, unchecked: 0x8aa0b8 };
 const ORANGE = 0xf08a24, ZONE = 0x7b3fc4, ZONE_EDGE = 0xa57be0;

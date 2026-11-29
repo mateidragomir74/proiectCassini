@@ -1,5 +1,5 @@
 // Story steps from an alert, and the playback clock. No three.js, no browser APIs.
-import { reachKm } from "./data.js";
+import { reachKm } from "./data.js?v=20261129d";
 
 const ORDER = ["ais_gap", "loitering", "position_jump", "ais_no_radar_return", "sar_gap_confirmation",
   "ais_position_contradicted", "sar_dark_target", "near_infrastructure", "correlated_vessel"];

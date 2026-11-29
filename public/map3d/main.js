@@ -1,9 +1,9 @@
 // Wiring for the 3D audit page. mountMap3d() owns loading, the scene, the legend, the story bar and the notices inside `host`;
 // fillShell() is the harness helper that fills the header and the alert card from the same loaded data.
-import { listPasses, getLayers, getGround, getJSON, DEMO, getPbVessels, mergePbIntoLayers, listAllAlerts, alertTitle, listVessels, getVessel, pickPassForVessel } from "./data.js";
-import { createScene, loadTexture } from "./scene.js";
-import { buildStory, StoryPlayer } from "./story.js";
-import { createPanel, el } from "./panel.js";
+import { listPasses, getLayers, getGround, getJSON, DEMO, getPbVessels, mergePbIntoLayers, listAllAlerts, alertTitle, listVessels, getVessel, pickPassForVessel } from "./data.js?v=20261129d";
+import { createScene, loadTexture } from "./scene.js?v=20261129d";
+import { buildStory, StoryPlayer } from "./story.js?v=20261129d";
+import { createPanel, el } from "./panel.js?v=20261129d";
 
 const LEGEND = [
   ["radar", "Radar image", "#6b7c90"], ["targets", "Radar targets", "#2fbf62"], ["ais", "AIS positions", "#3cc8e8"],
@@ -97,10 +97,18 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
   const out = { scene: null, panel: null, cur: null, alerts: [], vessels: [], player: null, steps: null, renderNow() {}, jump() {}, replay() {}, select() {}, showPass() {}, selectVessel() {}, notice: "", ui };
 
   // ----- data: passes, layers of every pass, the database cases -----
-  const [passes, index, infra, pbCases] = await Promise.all([listPasses(), getJSON("vessels.json").catch(() => []), getJSON("infrastructure.geojson").catch(() => null), getPbVessels()]);
+  // one retry for every data file: a request that lands during a deploy can fail once
+  const retry = (fn) => fn().catch(() => new Promise((r) => setTimeout(r, 900)).then(fn));
+  const [allPasses, index, infra, pbCases] = await Promise.all([retry(listPasses), retry(() => getJSON("vessels.json")).catch(() => []), retry(() => getJSON("infrastructure.geojson")).catch(() => null), getPbVessels()]);
   const pbOk = pbCases.length > 0;
   const layersByScene = {};
-  await Promise.all(passes.map(async (p) => { layersByScene[p.scene] = mergePbIntoLayers(p.scene, await getLayers(p.scene), pbCases); }));
+  const missing = [];
+  await Promise.all(allPasses.map(async (p) => {
+    try { layersByScene[p.scene] = mergePbIntoLayers(p.scene, await retry(() => getLayers(p.scene)), pbCases); }
+    catch (err) { console.warn("pass skipped:", p.scene, err); missing.push(p); }
+  }));
+  const passes = allPasses.filter((p) => layersByScene[p.scene]);
+  if (!passes.length) throw new Error("No radar pass data could be loaded.");
   const passOf = new Map(passes.map((p) => [p.scene, p]));
   const entries = listAllAlerts(passes, layersByScene).map((a) => ({ key: a.key, alert: a, pass: passOf.get(a.scene), title: alertTitle(a, layersByScene[a.scene]), when: a.acquired }));
   const vessels = listVessels(index, pbCases);
@@ -108,6 +116,7 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
 
   const problems = [];
   if (!pbOk) problems.push("The vessel database could not be reached. Showing the demo files only.");
+  if (missing.length) problems.push(missing.length + " radar pass" + (missing.length > 1 ? "es" : "") + " could not be loaded. Reload the page to try again.");
 
   const ground = fail === "ground" ? null : await getGround().catch(() => null);
   const tex = (url, o) => loadTexture(url, o).catch(() => null);
@@ -304,7 +313,8 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
     let d;
     try { d = v.source === "pb" ? v.pb : await getVessel(v.imo); } catch { panel.showVesselError(); return; }
     shownVessel = { v, d };
-    const s = pickPassForVessel(v.source === "pb" ? v : d, passes);
+    const picked = pickPassForVessel(v.source === "pb" ? v : d, passes);
+    const s = picked && layersByScene[picked] ? picked : null;
     if (s && s !== (out.cur && out.cur.scene)) await showPass(s, null);
     else if (out.cur && out.cur.entry) await showPass(out.cur.scene, null);
     if (!shownVessel || shownVessel.v !== v) return;
