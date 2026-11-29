@@ -1,7 +1,8 @@
 // Story steps from an alert, and the playback clock. No three.js, no browser APIs.
 import { reachKm } from "./data.js";
 
-const ORDER = ["ais_gap", "loitering", "ais_no_radar_return", "sar_gap_confirmation", "sar_dark_target", "correlated_vessel"];
+const ORDER = ["ais_gap", "loitering", "position_jump", "ais_no_radar_return", "ais_position_contradicted",
+  "sar_gap_confirmation", "sar_dark_target", "near_infrastructure", "correlated_vessel"];
 
 export function buildStory(pass, layers, alert) {
   const link = (layers.links || []).find((l) => l.mmsi === alert.mmsi);
@@ -12,6 +13,7 @@ export function buildStory(pass, layers, alert) {
     points: 0, scoreAfter: 0, focus: null, frame: [], data: { orbit: pass.orbit },
   }];
   const factors = alert.factors || [];
+  const here = [alert.lon, alert.lat];
   const rank = (f) => { const i = ORDER.indexOf(f.type); return i < 0 ? ORDER.length : i; };
   const sorted = factors.map((f, i) => [f, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
   let sum = 0;
@@ -29,6 +31,35 @@ export function buildStory(pass, layers, alert) {
     } else if (f.type === "sar_gap_confirmation") {
       step.frame = link ? [link.from, link.to] : [];
       step.data = { link, targetId: link?.target, reachKm: reachKm(f.why) };
+    } else if (f.type === "sar_dark_target") {
+      const targetId = String(alert.subject || "").split(":").pop();
+      step.focus = here;
+      step.data = { targetId, lengthM: (layers.targets || []).find((t) => t.id === targetId)?.length_m ?? null };
+    } else if (f.type === "ais_no_radar_return") {
+      const ais = alert.source === "pb" ? null : (layers.ais || []).find((a) => a.mmsi === alert.mmsi && a.status === "no_return");
+      const claimed = ais ? [ais.lon, ais.lat] : here;
+      step.focus = claimed; step.data = { claimed };
+    } else if (f.type === "ais_position_contradicted") {
+      const pb = alert.pb;
+      const claimed = pb?.ais_position ? [pb.ais_position.lon, pb.ais_position.lat] : null;
+      const real = pb?.radar_position ? [pb.radar_position.lon, pb.radar_position.lat] : null;
+      if (claimed && real) step.frame = [claimed, real];
+      step.data = { claimed, real, targetId: pb?.sar_evidence?.contradicted_by?.target ?? null,
+        distanceKm: pb?.sar_evidence?.contradicted_by?.distance_km ?? null, pb };
+    } else if (f.type === "near_infrastructure") {
+      step.focus = here; step.data = { claimed: here };
+    } else if (f.type === "loitering") {
+      step.focus = here;
+    } else if (f.type === "position_jump") {
+      const lp = f.last_position;
+      step.focus = Array.isArray(lp) && lp.length >= 2 ? [lp[1], lp[0]] : here;
+      step.data = { waived: !!f.waived };
+    } else if (f.type === "correlated_vessel") {
+      const why = String(f.why || "");
+      const o = (layers.alerts || []).find((a) => a !== alert && a.id !== alert.id && a.name && why.includes(a.name));
+      const other = o ? [o.lon, o.lat] : null;
+      if (other) step.frame = [here, other]; else step.focus = here;
+      step.data = { other };
     }
     steps.push(step);
   }
