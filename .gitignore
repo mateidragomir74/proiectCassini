@@ -8,4 +8,5 @@ runs/
 .env.local
 .env.*.local
 node_modules/
-data/
+data/*
+!data/sanctions/

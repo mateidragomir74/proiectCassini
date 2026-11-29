@@ -1,0 +1,21 @@
+{"limit": null, "since": null, "total": 2,
+ "metadata": {"idsFound": ["synth-vessel-0001-b", "synth-vessel-0003-a"], "idsNotFound": ["synth-missing"]},
+ "entries": [
+  {"registryInfoTotalRecords": 1,
+   "registryInfo": [{"id": "synth-reg-1", "sourceCode": ["IMO"], "ssvid": "900000002", "flag": "SYN", "shipname": "SYNTH ONE B", "nShipname": "SYNTH ONE B", "callsign": "SYN1", "imo": "9000016", "latestVesselInfo": true, "transmissionDateFrom": "2019-03-01T00:00:00Z", "transmissionDateTo": "2024-12-31T23:59:59Z", "geartypes": ["TANKER"], "lengthM": 80.0, "tonnageGt": 2000, "vesselInfoReference": "synth-ref-1", "extraFields": []}],
+   "registryOwners": [], "registryPublicAuthorizations": [],
+   "combinedSourcesInfo": [
+    {"vesselId": "synth-vessel-0001-a", "geartypes": [{"name": "TANKER", "source": "SECONDARY_CLASSIFIER_MODEL", "yearFrom": 2019, "yearTo": 2021}],
+     "shiptypes": [{"name": "OTHER_NON_FISHING", "source": "SECONDARY_CLASSIFIER_MODEL", "yearFrom": 2019, "yearTo": 2021}]},
+    {"vesselId": "synth-vessel-0001-b", "geartypes": [{"name": "TANKER", "source": "SECONDARY_CLASSIFIER_MODEL", "yearFrom": 2021, "yearTo": 2024}],
+     "shiptypes": [{"name": "CARGO", "source": "SECONDARY_CLASSIFIER_MODEL", "yearFrom": 2025, "yearTo": 2025},
+                   {"name": "OTHER_NON_FISHING", "source": "SECONDARY_CLASSIFIER_MODEL", "yearFrom": 2021, "yearTo": 2023},
+                   {"name": "INACTIVE", "source": "SECONDARY_CLASSIFIER_MODEL", "yearFrom": 2024, "yearTo": 2024}]}],
+   "selfReportedInfo": [
+    {"id": "synth-vessel-0001-a", "ssvid": "900000001", "shipname": "SYNTH ONE", "nShipname": "SYNTH ONE", "flag": "SYA", "callsign": "SYN1", "imo": "9000016", "messagesCounter": 10, "positionsCounter": 5, "sourceCode": ["AIS"], "matchFields": "SEVERAL_FIELDS", "transmissionDateFrom": "2019-03-01T00:00:00Z", "transmissionDateTo": "2021-06-30T12:30:00Z"},
+    {"id": "synth-vessel-0001-b", "ssvid": "900000002", "shipname": "SYNTH ONE B", "nShipname": "SYNTH ONE B", "flag": "SYB", "callsign": "SYN1", "imo": "", "messagesCounter": 10, "positionsCounter": 5, "sourceCode": ["AIS"], "matchFields": "SEVERAL_FIELDS", "transmissionDateFrom": "2021-07-05T00:00:00Z", "transmissionDateTo": "2024-12-31T23:59:59Z"}]},
+  {"registryInfoTotalRecords": 0, "registryInfo": [], "registryOwners": [], "registryPublicAuthorizations": [],
+   "combinedSourcesInfo": [{"vesselId": "synth-vessel-0003-a", "geartypes": [], "shiptypes": [{"name": "CARGO", "source": "SECONDARY_CLASSIFIER_MODEL", "yearFrom": 2015, "yearTo": 2026}]}],
+   "selfReportedInfo": [
+    {"id": "synth-vessel-0003-a", "ssvid": "900000003", "shipname": "SYNTH THREE", "nShipname": "SYNTH THREE", "flag": "SYC", "callsign": "", "imo": "9000030", "messagesCounter": 1, "positionsCounter": 1, "sourceCode": ["AIS"], "matchFields": "SEVERAL_FIELDS", "transmissionDateFrom": "2015-01-01T00:00:00Z", "transmissionDateTo": "2026-11-01T00:00:00Z"}]}
+ ]}

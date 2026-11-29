@@ -1,0 +1,20 @@
+{"limit": 1000, "offset": 0, "nextOffset": null, "total": 2,
+ "metadata": {"datasets": ["public-global-gaps-events:v5.0"], "vessels": ["synth-vessel-0001-b"], "dateRange": {"from": "2019-01-01", "to": "2024-06-24"}},
+ "entries": [
+  {"start": "2024-02-01T06:00:00.000Z", "end": "2024-02-02T22:00:00.000Z", "id": "synth-gap-1", "type": "gap",
+   "position": {"lat": 10.5, "lon": -20.25},
+   "regions": {"mpa": [], "eez": [], "rfmo": [], "fao": ["34"], "majorFao": ["34"], "eez12Nm": [], "highSeas": ["1"], "mpaNoTakePartial": [], "mpaNoTake": [], "ebsa": [], "imma": [], "dukePaa": [], "protectedseas": [], "hsp": [], "fraGfcmFao": []},
+   "boundingBox": [-21.0, 10.2, -20.25, 10.5],
+   "distances": {"startDistanceFromShoreKm": 310.2, "endDistanceFromShoreKm": 290, "startDistanceFromPortKm": 401.5, "endDistanceFromPortKm": 380.25},
+   "vessel": {"id": "synth-vessel-0001-b", "name": "SYNTH ONE B", "ssvid": "900000002", "flag": "SYN", "type": "other_non_fishing", "nextPort": null},
+   "gap": {"intentionalDisabling": true, "distanceKm": "55.5", "durationHours": 40.0, "impliedSpeedKnots": "0.75", "positions12HoursBeforeSat": "16", "positionsPerDaySatReception": 348.6,
+           "offPosition": {"lat": 10.5, "lon": -20.25}, "onPosition": {"lat": 10.2, "lon": -21.0}}},
+  {"start": "2024-03-01T00:00:00.000Z", "end": "2024-03-01T18:00:00.000Z", "id": "synth-gap-2", "type": "gap",
+   "position": {"lat": 11.0, "lon": -21.0},
+   "regions": {"mpa": [], "eez": [], "rfmo": [], "fao": [], "majorFao": [], "eez12Nm": [], "highSeas": [], "mpaNoTakePartial": [], "mpaNoTake": [], "ebsa": [], "imma": [], "dukePaa": [], "protectedseas": [], "hsp": [], "fraGfcmFao": []},
+   "boundingBox": [-21.0, 11.0, -21.0, 11.0],
+   "distances": {},
+   "vessel": {"id": "synth-vessel-0001-b", "name": "SYNTH ONE B", "ssvid": "900000002", "flag": "SYN", "type": "other_non_fishing", "nextPort": null},
+   "gap": {"intentionalDisabling": false, "distanceKm": "not-a-number", "impliedSpeedKnots": "3.1", "positions12HoursBeforeSat": "2", "positionsPerDaySatReception": 12.0,
+           "offPosition": {"lat": 11.0, "lon": -21.0}, "onPosition": {"lat": 11.0, "lon": -21.0}}}
+ ]}

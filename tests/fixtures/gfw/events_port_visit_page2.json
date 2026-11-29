@@ -1,0 +1,8 @@
+{"total": 2, "limit": 1, "offset": 1, "nextOffset": null, "entries": [
+ {"id": "synth-pv-2", "type": "port_visit", "start": "2024-06-01T00:00:00.000Z", "end": "2024-06-02T00:00:00.000Z",
+  "position": {"lat": 42.24, "lon": -8.73}, "regions": {}, "distances": {"startDistanceFromShoreKm": 0.4},
+  "vessel": {"id": "synth-vessel-0001-b", "name": "SYNTH ONE B", "ssvid": "900000002"},
+  "port_visit": {"visitId": "synth-visit-2", "confidence": 3, "durationHrs": 24.0,
+   "startAnchorage": {"anchorageId": "synth-anch-1", "atDock": true, "flag": "ESP", "id": "esp-vigo", "name": "VIGO", "lat": 42.24, "lon": -8.73, "distanceFromShoreKm": 0.4},
+   "intermediateAnchorage": {}, "endAnchorage": {}}}
+]}

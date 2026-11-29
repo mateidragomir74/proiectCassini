@@ -1,0 +1,15 @@
+{"total": 2, "limit": 50, "since": "", "entries": [
+ {"dataset": "public-global-vessel-identity:latest",
+  "registryInfo": [],
+  "selfReportedInfo": [
+   {"id": "synth-vessel-0001-a", "ssvid": "900000001", "shipname": "SYNTH ONE", "flag": "PAN", "imo": "9000016", "shiptype": "cargo", "shiptypesByYear": [{"name": "cargo", "year": 2023}], "sourceCode": ["AIS"], "transmissionDateFrom": "2019-03-01T00:00:00Z", "transmissionDateTo": "2021-06-30T12:30:00Z"},
+   {"id": "synth-vessel-0001-b", "ssvid": "900000002", "shipname": "SYNTH ONE B", "flag": "COM", "imo": "9000016", "shiptype": "cargo", "shiptypesByYear": [{"name": "cargo", "year": 2024}], "sourceCode": ["AIS"], "transmissionDateFrom": "2021-07-05T00:00:00Z", "transmissionDateTo": "2024-12-31T23:59:59Z"}
+  ],
+  "combinedSourcesInfo": [{"vesselId": "synth-vessel-0001-b", "geartypes": [], "shiptypes": [{"name": "cargo", "source": "self-reported", "yearFrom": 2019, "yearTo": 2024}]}]},
+ {"dataset": "public-global-vessel-identity:latest",
+  "registryInfo": [],
+  "selfReportedInfo": [
+   {"id": "synth-vessel-0002-a", "ssvid": "900000003", "shipname": "SYNTH ONE LOOKALIKE", "flag": "LBR", "imo": "9000028", "shiptype": "cargo", "shiptypesByYear": [], "sourceCode": ["AIS"], "transmissionDateFrom": "2020-01-01T00:00:00Z", "transmissionDateTo": "2020-12-31T00:00:00Z"}
+  ],
+  "combinedSourcesInfo": []}
+]}

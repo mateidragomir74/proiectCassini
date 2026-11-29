@@ -1,0 +1,3449 @@
+{
+ "synthetic": false,
+ "attribution": "Powered by Global Fishing Watch",
+ "funnel_dataset_positives": {
+  "listed": 690,
+  "valid_imo": 690,
+  "found_in_gfw": 687,
+  "type_allowed": 682,
+  "stored": 682,
+  "in_region": 225
+ },
+ "funnel_dataset_controls": {
+  "cap": 1125,
+  "rows": 132690,
+  "with_imo": 32370,
+  "valid_imo": 32370,
+  "never_listed": 30990,
+  "not_used_by_earlier_cohort": 28217,
+  "type_prefilter": 27080,
+  "tried": 1125,
+  "not_found": 0,
+  "type_mismatch": 0,
+  "stored": 1125,
+  "in_region": 1079
+ },
+ "funnel": {
+  "positive": {
+   "stored": 685,
+   "found_in_gfw": 682,
+   "in_region": 225,
+   "enough_data": 225,
+   "insufficient_data": 0,
+   "train": 200,
+   "test": 25
+  },
+  "control": {
+   "stored": 1125,
+   "found_in_gfw": 1125,
+   "in_region": 1079,
+   "enough_data": 1079,
+   "insufficient_data": 0,
+   "train": 960,
+   "test": 119
+  }
+ },
+ "cohorts": {
+  "14th": "2024-06-24",
+  "15th": "2024-12-16",
+  "16th": "2025-02-24",
+  "17th": "2025-05-20",
+  "18th": "2025-07-19",
+  "19th": "2025-10-23",
+  "unnumbered (Dec 2025)": "2025-12-18",
+  "20th": "2026-04-23",
+  "21st": "2026-07-23"
+ },
+ "only_types": [],
+ "type_crosstab": {
+  "train": {
+   "positive": {
+    "CARGO": 23,
+    "OTHER_NON_FISHING": 177
+   },
+   "control": {
+    "CARGO": 685,
+    "OTHER_NON_FISHING": 275
+   }
+  },
+  "test": {
+   "positive": {
+    "CARGO": 6,
+    "OTHER_NON_FISHING": 19
+   },
+   "control": {
+    "CARGO": 82,
+    "OTHER_NON_FISHING": 37
+   }
+  }
+ },
+ "feature_set": "no_region_volume",
+ "features_excluded": [],
+ "features_used": [
+  "share_port_visits_ru",
+  "gaps_world_per30",
+  "gap_hours_world_per30",
+  "loitering_world_per30",
+  "loitering_hours_world_per30",
+  "port_visits_ru_world_per30",
+  "n_identities",
+  "n_flags",
+  "n_names"
+ ],
+ "features_dropped_zero_variance": [
+  "gaps_per30",
+  "gap_hours_per30",
+  "gaps_intentional_per30",
+  "max_gap_hours"
+ ],
+ "split": {
+  "split_date": "2026-01-01",
+  "train_cohorts": [
+   "14th",
+   "15th",
+   "16th",
+   "17th",
+   "18th",
+   "19th",
+   "unnumbered (Dec 2025)"
+  ],
+  "test_cohorts": [
+   "20th",
+   "21st"
+  ]
+ },
+ "params": {
+  "window_days": 180,
+  "min_ais_days": 30,
+  "C": 1.0,
+  "threshold_score": 90.0,
+  "extra_thresholds": [
+   80.0,
+   95.0
+  ],
+  "ks": [
+   10,
+   25,
+   50
+  ],
+  "seed": 0,
+  "n_boot": 1000,
+  "n_perm": 200,
+  "offsets_weeks": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26
+  ],
+  "region_bbox": [
+   27.0,
+   40.9,
+   42.0,
+   47.4
+  ],
+  "feature_sets": {
+   "all": [
+    "gaps_per30",
+    "gap_hours_per30",
+    "gaps_intentional_per30",
+    "max_gap_hours",
+    "loitering_per30",
+    "loitering_hours_per30",
+    "port_visits_per30",
+    "port_visits_ru_per30",
+    "share_port_visits_ru",
+    "gaps_world_per30",
+    "gap_hours_world_per30",
+    "loitering_world_per30",
+    "loitering_hours_world_per30",
+    "port_visits_ru_world_per30",
+    "n_identities",
+    "n_flags",
+    "n_names"
+   ],
+   "no_region_volume": [
+    "gaps_per30",
+    "gap_hours_per30",
+    "gaps_intentional_per30",
+    "max_gap_hours",
+    "share_port_visits_ru",
+    "gaps_world_per30",
+    "gap_hours_world_per30",
+    "loitering_world_per30",
+    "loitering_hours_world_per30",
+    "port_visits_ru_world_per30",
+    "n_identities",
+    "n_flags",
+    "n_names"
+   ],
+   "identity_only": [
+    "n_identities",
+    "n_flags",
+    "n_names"
+   ],
+   "world_only": [
+    "gaps_world_per30",
+    "gap_hours_world_per30",
+    "loitering_world_per30",
+    "loitering_hours_world_per30",
+    "port_visits_ru_world_per30"
+   ]
+  },
+  "dataset_params": {
+   "allowed_types": [
+    "CARGO",
+    "OTHER_NON_FISHING"
+   ],
+   "type_coverage": 0.9,
+   "controls_per_positive": 5,
+   "window_days": 180,
+   "lookback_weeks": 26,
+   "seed": 0,
+   "kinds": [
+    "gap",
+    "loitering",
+    "port_visit"
+   ],
+   "n_periods": 4,
+   "period_days": 7,
+   "bbox": [
+    27.0,
+    40.9,
+    42.0,
+    47.4
+   ],
+   "max_requests": 15000
+  }
+ },
+ "no_future_scan": {
+  "vessels_checked": 1810,
+  "events_checked": 101731,
+  "events_ending_after_cutoff": 0,
+  "events_starting_before_fetch_start": 0
+ },
+ "metrics": {
+  "test": {
+   "model": {
+    "n": 144,
+    "n_positive": 25,
+    "pr_auc": 0.3463078043155604,
+    "prevalence": 0.1736111111111111,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.5,
+      "recall": 0.2,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.32,
+      "recall": 0.32,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.24,
+      "recall": 0.48,
+      "k_exceeds_n": false
+     }
+    },
+    "pr_auc_ci95": {
+     "low": 0.2021590050446068,
+     "high": 0.5575462304041228,
+     "n_boot_used": 1000,
+     "level": 0.95
+    }
+   },
+   "baseline": {
+    "n": 144,
+    "n_positive": 25,
+    "pr_auc": 0.1736111111111111,
+    "prevalence": 0.1736111111111111,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.1408450704225352,
+      "recall": 0.05633802816901408,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.16197183098591547,
+      "recall": 0.16197183098591547,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.16901408450704225,
+      "recall": 0.3380281690140845,
+      "k_exceeds_n": false
+     }
+    },
+    "pr_auc_ci95": {
+     "low": 0.11805555555555555,
+     "high": 0.2361111111111111,
+     "n_boot_used": 1000,
+     "level": 0.95
+    }
+   }
+  },
+  "train_reference": {
+   "model": {
+    "n": 1160,
+    "n_positive": 200,
+    "pr_auc": 0.5814914070073428,
+    "prevalence": 0.1724137931034483,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.9,
+      "recall": 0.045,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.92,
+      "recall": 0.115,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.82,
+      "recall": 0.205,
+      "k_exceeds_n": false
+     },
+     "200": {
+      "precision": 0.53,
+      "recall": 0.53,
+      "k_exceeds_n": false
+     }
+    }
+   },
+   "baseline": {
+    "n": 1160,
+    "n_positive": 200,
+    "pr_auc": 0.17143039591315454,
+    "prevalence": 0.1724137931034483,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.03809523809523809,
+      "recall": 0.0019047619047619048,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.07238095238095238,
+      "recall": 0.009047619047619047,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.1203883495145631,
+      "recall": 0.030097087378640777,
+      "k_exceeds_n": false
+     },
+     "200": {
+      "precision": 0.16116504854368935,
+      "recall": 0.16116504854368935,
+      "k_exceeds_n": false
+     }
+    }
+   }
+  }
+ },
+ "boosting_comparison": {
+  "val_ap_logistic": 0.5605264933411772,
+  "val_ap_boosting": 0.5426383006698026,
+  "margin": 0.05,
+  "boosting_wins_clearly": false,
+  "saved_model": "logistic",
+  "n_val": 290
+ },
+ "coefficients": {
+  "share_port_visits_ru": 0.5273048588046351,
+  "gaps_world_per30": -0.549227755201662,
+  "gap_hours_world_per30": 0.3384517000297457,
+  "loitering_world_per30": 0.1131887386432133,
+  "loitering_hours_world_per30": 0.46162242722366487,
+  "port_visits_ru_world_per30": 0.47144143097103086,
+  "n_identities": -0.3778371141365594,
+  "n_flags": 0.9383391104743168,
+  "n_names": 0.4357433461047884
+ },
+ "train_controls_share_at_or_above": {
+  "80": 0.2,
+  "90": 0.1,
+  "95": 0.05
+ },
+ "per_cohort_test": {
+  "20th": {
+   "model": {
+    "n": 77,
+    "n_positive": 13,
+    "pr_auc": 0.4272633938785182,
+    "prevalence": 0.16883116883116883,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.6,
+      "recall": 0.46153846153846156,
+      "k_exceeds_n": false
+     },
+     "13": {
+      "precision": 0.5384615384615384,
+      "recall": 0.5384615384615384,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.32,
+      "recall": 0.6153846153846154,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.24,
+      "recall": 0.9230769230769231,
+      "k_exceeds_n": false
+     }
+    },
+    "pr_auc_ci95": {
+     "low": 0.21460042650289005,
+     "high": 0.7373957859267358,
+     "n_boot_used": 1000,
+     "level": 0.95
+    }
+   },
+   "baseline": {
+    "n": 77,
+    "n_positive": 13,
+    "pr_auc": 0.16883116883116883,
+    "prevalence": 0.16883116883116883,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.16883116883116883,
+      "recall": 0.12987012987012986,
+      "k_exceeds_n": false
+     },
+     "13": {
+      "precision": 0.16883116883116883,
+      "recall": 0.16883116883116883,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.16883116883116883,
+      "recall": 0.3246753246753247,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.16883116883116883,
+      "recall": 0.6493506493506493,
+      "k_exceeds_n": false
+     }
+    }
+   }
+  },
+  "21st": {
+   "model": {
+    "n": 67,
+    "n_positive": 12,
+    "pr_auc": 0.2764635957077159,
+    "prevalence": 0.1791044776119403,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.1,
+      "recall": 0.08333333333333333,
+      "k_exceeds_n": false
+     },
+     "12": {
+      "precision": 0.16666666666666666,
+      "recall": 0.16666666666666666,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.24,
+      "recall": 0.5,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.18,
+      "recall": 0.75,
+      "k_exceeds_n": false
+     }
+    },
+    "pr_auc_ci95": {
+     "low": 0.1103150893638802,
+     "high": 0.4936670150435814,
+     "n_boot_used": 1000,
+     "level": 0.95
+    }
+   },
+   "baseline": {
+    "n": 67,
+    "n_positive": 12,
+    "pr_auc": 0.1791044776119403,
+    "prevalence": 0.1791044776119403,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.1476923076923077,
+      "recall": 0.12307692307692308,
+      "k_exceeds_n": false
+     },
+     "12": {
+      "precision": 0.15384615384615385,
+      "recall": 0.15384615384615385,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.16984615384615384,
+      "recall": 0.35384615384615387,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.17723076923076925,
+      "recall": 0.7384615384615385,
+      "k_exceeds_n": false
+     }
+    }
+   }
+  }
+ },
+ "early_warning": {
+  "model": {
+   "threshold_score": 90.0,
+   "offsets_weeks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "unscoreable_week_rule": "A week where the vessel cannot be scored counts as not above and breaks a sustained streak (positives and controls alike)",
+   "n_positives": 25,
+   "n_controls": 119,
+   "n_above_at_cutoff": 8,
+   "n_ever_above": 12,
+   "median_weeks_earliest": 20.0,
+   "by_threshold": {
+    "80": {
+     "threshold_score": 80.0,
+     "positives": {
+      "n": 25,
+      "n_above_at_cutoff": 11,
+      "n_ever_above": 16,
+      "sustained_weeks": {
+       "median": 18.0,
+       "q1": 9.0,
+       "q3": 23.5,
+       "n": 11,
+       "n_censored_at_max_offset": 2
+      },
+      "sustained_brackets": {
+       "[0, 1)": 1,
+       "[3, 4)": 1,
+       "[6, 7)": 1,
+       "[12, 13)": 1,
+       "[15, 16)": 1,
+       "[18, 19)": 1,
+       "[20, 21)": 1,
+       "[23, 24)": 1,
+       "[24, 25)": 1,
+       ">= 26": 2
+      },
+      "first_above_weeks": {
+       "median": 23.5,
+       "q1": 17.25,
+       "q3": 26.0,
+       "n": 16,
+       "n_censored_at_max_offset": 7
+      },
+      "first_above_brackets": {
+       "[3, 4)": 1,
+       "[12, 13)": 2,
+       "[15, 16)": 1,
+       "[18, 19)": 2,
+       "[20, 21)": 1,
+       "[23, 24)": 1,
+       "[24, 25)": 1,
+       ">= 26": 7
+      }
+     },
+     "controls": {
+      "n": 119,
+      "n_above_at_cutoff": 22,
+      "n_ever_above": 31,
+      "sustained_weeks": {
+       "median": 20.0,
+       "q1": 11.0,
+       "q3": 25.75,
+       "n": 22,
+       "n_censored_at_max_offset": 6
+      },
+      "sustained_brackets": {
+       "[1, 2)": 1,
+       "[2, 3)": 1,
+       "[5, 6)": 1,
+       "[7, 8)": 2,
+       "[10, 11)": 1,
+       "[14, 15)": 1,
+       "[16, 17)": 1,
+       "[17, 18)": 1,
+       "[19, 20)": 2,
+       "[21, 22)": 1,
+       "[23, 24)": 1,
+       "[25, 26)": 3,
+       ">= 26": 6
+      },
+      "first_above_weeks": {
+       "median": 25.0,
+       "q1": 14.5,
+       "q3": 26.0,
+       "n": 31,
+       "n_censored_at_max_offset": 13
+      },
+      "first_above_brackets": {
+       "[1, 2)": 1,
+       "[2, 3)": 1,
+       "[3, 4)": 1,
+       "[5, 6)": 1,
+       "[6, 7)": 1,
+       "[10, 11)": 2,
+       "[13, 14)": 1,
+       "[16, 17)": 1,
+       "[18, 19)": 1,
+       "[19, 20)": 1,
+       "[21, 22)": 1,
+       "[23, 24)": 1,
+       "[24, 25)": 1,
+       "[25, 26)": 4,
+       ">= 26": 13
+      }
+     }
+    },
+    "90": {
+     "threshold_score": 90.0,
+     "positives": {
+      "n": 25,
+      "n_above_at_cutoff": 8,
+      "n_ever_above": 12,
+      "sustained_weeks": {
+       "median": 16.0,
+       "q1": 11.5,
+       "q3": 23.75,
+       "n": 8,
+       "n_censored_at_max_offset": 2
+      },
+      "sustained_brackets": {
+       "[6, 7)": 1,
+       "[10, 11)": 1,
+       "[12, 13)": 1,
+       "[15, 16)": 1,
+       "[17, 18)": 1,
+       "[23, 24)": 1,
+       ">= 26": 2
+      },
+      "first_above_weeks": {
+       "median": 20.0,
+       "q1": 15.0,
+       "q3": 26.0,
+       "n": 12,
+       "n_censored_at_max_offset": 5
+      },
+      "first_above_brackets": {
+       "[6, 7)": 1,
+       "[12, 13)": 1,
+       "[15, 16)": 2,
+       "[17, 18)": 2,
+       "[23, 24)": 1,
+       ">= 26": 5
+      }
+     },
+     "controls": {
+      "n": 119,
+      "n_above_at_cutoff": 8,
+      "n_ever_above": 17,
+      "sustained_weeks": {
+       "median": 16.0,
+       "q1": 13.25,
+       "q3": 20.25,
+       "n": 8,
+       "n_censored_at_max_offset": 1
+      },
+      "sustained_brackets": {
+       "[7, 8)": 1,
+       "[11, 12)": 1,
+       "[14, 15)": 1,
+       "[15, 16)": 1,
+       "[17, 18)": 1,
+       "[20, 21)": 1,
+       "[21, 22)": 1,
+       ">= 26": 1
+      },
+      "first_above_weeks": {
+       "median": 25.0,
+       "q1": 17.0,
+       "q3": 26.0,
+       "n": 17,
+       "n_censored_at_max_offset": 7
+      },
+      "first_above_brackets": {
+       "[3, 4)": 1,
+       "[10, 11)": 1,
+       "[11, 12)": 1,
+       "[15, 16)": 1,
+       "[17, 18)": 1,
+       "[18, 19)": 1,
+       "[20, 21)": 2,
+       "[25, 26)": 2,
+       ">= 26": 7
+      }
+     }
+    },
+    "95": {
+     "threshold_score": 95.0,
+     "positives": {
+      "n": 25,
+      "n_above_at_cutoff": 7,
+      "n_ever_above": 10,
+      "sustained_weeks": {
+       "median": 11.0,
+       "q1": 5.0,
+       "q3": 17.5,
+       "n": 7,
+       "n_censored_at_max_offset": 1
+      },
+      "sustained_brackets": {
+       "[0, 1)": 1,
+       "[4, 5)": 1,
+       "[6, 7)": 1,
+       "[11, 12)": 1,
+       "[12, 13)": 1,
+       "[23, 24)": 1,
+       ">= 26": 1
+      },
+      "first_above_weeks": {
+       "median": 20.0,
+       "q1": 12.25,
+       "q3": 26.0,
+       "n": 10,
+       "n_censored_at_max_offset": 4
+      },
+      "first_above_brackets": {
+       "[4, 5)": 1,
+       "[6, 7)": 1,
+       "[12, 13)": 1,
+       "[13, 14)": 1,
+       "[17, 18)": 1,
+       "[23, 24)": 1,
+       ">= 26": 4
+      }
+     },
+     "controls": {
+      "n": 119,
+      "n_above_at_cutoff": 5,
+      "n_ever_above": 12,
+      "sustained_weeks": {
+       "median": 14.0,
+       "q1": 13.0,
+       "q3": 15.0,
+       "n": 5,
+       "n_censored_at_max_offset": 0
+      },
+      "sustained_brackets": {
+       "[7, 8)": 1,
+       "[13, 14)": 1,
+       "[14, 15)": 1,
+       "[15, 16)": 1,
+       "[17, 18)": 1
+      },
+      "first_above_weeks": {
+       "median": 26.0,
+       "q1": 23.25,
+       "q3": 26.0,
+       "n": 12,
+       "n_censored_at_max_offset": 7
+      },
+      "first_above_brackets": {
+       "[13, 14)": 1,
+       "[15, 16)": 1,
+       "[18, 19)": 1,
+       "[25, 26)": 2,
+       ">= 26": 7
+      }
+     }
+    }
+   }
+  },
+  "baseline": {
+   "threshold_score": 90.0,
+   "offsets_weeks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26
+   ],
+   "unscoreable_week_rule": "A week where the vessel cannot be scored counts as not above and breaks a sustained streak (positives and controls alike)",
+   "n_positives": 25,
+   "n_controls": 119,
+   "n_above_at_cutoff": 0,
+   "n_ever_above": 1,
+   "median_weeks_earliest": 26,
+   "by_threshold": {
+    "80": {
+     "threshold_score": 80.0,
+     "positives": {
+      "n": 25,
+      "n_above_at_cutoff": 0,
+      "n_ever_above": 1,
+      "sustained_weeks": {
+       "median": null,
+       "q1": null,
+       "q3": null,
+       "n": 0,
+       "n_censored_at_max_offset": 0
+      },
+      "sustained_brackets": {},
+      "first_above_weeks": {
+       "median": 26.0,
+       "q1": 26.0,
+       "q3": 26.0,
+       "n": 1,
+       "n_censored_at_max_offset": 1
+      },
+      "first_above_brackets": {
+       ">= 26": 1
+      }
+     },
+     "controls": {
+      "n": 119,
+      "n_above_at_cutoff": 2,
+      "n_ever_above": 4,
+      "sustained_weeks": {
+       "median": 15.0,
+       "q1": 9.5,
+       "q3": 20.5,
+       "n": 2,
+       "n_censored_at_max_offset": 1
+      },
+      "sustained_brackets": {
+       "[4, 5)": 1,
+       ">= 26": 1
+      },
+      "first_above_weeks": {
+       "median": 26.0,
+       "q1": 20.5,
+       "q3": 26.0,
+       "n": 4,
+       "n_censored_at_max_offset": 3
+      },
+      "first_above_brackets": {
+       "[4, 5)": 1,
+       ">= 26": 3
+      }
+     }
+    },
+    "90": {
+     "threshold_score": 90.0,
+     "positives": {
+      "n": 25,
+      "n_above_at_cutoff": 0,
+      "n_ever_above": 1,
+      "sustained_weeks": {
+       "median": null,
+       "q1": null,
+       "q3": null,
+       "n": 0,
+       "n_censored_at_max_offset": 0
+      },
+      "sustained_brackets": {},
+      "first_above_weeks": {
+       "median": 26.0,
+       "q1": 26.0,
+       "q3": 26.0,
+       "n": 1,
+       "n_censored_at_max_offset": 1
+      },
+      "first_above_brackets": {
+       ">= 26": 1
+      }
+     },
+     "controls": {
+      "n": 119,
+      "n_above_at_cutoff": 2,
+      "n_ever_above": 4,
+      "sustained_weeks": {
+       "median": 15.0,
+       "q1": 9.5,
+       "q3": 20.5,
+       "n": 2,
+       "n_censored_at_max_offset": 1
+      },
+      "sustained_brackets": {
+       "[4, 5)": 1,
+       ">= 26": 1
+      },
+      "first_above_weeks": {
+       "median": 26.0,
+       "q1": 20.5,
+       "q3": 26.0,
+       "n": 4,
+       "n_censored_at_max_offset": 3
+      },
+      "first_above_brackets": {
+       "[4, 5)": 1,
+       ">= 26": 3
+      }
+     }
+    },
+    "95": {
+     "threshold_score": 95.0,
+     "positives": {
+      "n": 25,
+      "n_above_at_cutoff": 0,
+      "n_ever_above": 1,
+      "sustained_weeks": {
+       "median": null,
+       "q1": null,
+       "q3": null,
+       "n": 0,
+       "n_censored_at_max_offset": 0
+      },
+      "sustained_brackets": {},
+      "first_above_weeks": {
+       "median": 26.0,
+       "q1": 26.0,
+       "q3": 26.0,
+       "n": 1,
+       "n_censored_at_max_offset": 1
+      },
+      "first_above_brackets": {
+       ">= 26": 1
+      }
+     },
+     "controls": {
+      "n": 119,
+      "n_above_at_cutoff": 2,
+      "n_ever_above": 4,
+      "sustained_weeks": {
+       "median": 15.0,
+       "q1": 9.5,
+       "q3": 20.5,
+       "n": 2,
+       "n_censored_at_max_offset": 1
+      },
+      "sustained_brackets": {
+       "[4, 5)": 1,
+       ">= 26": 1
+      },
+      "first_above_weeks": {
+       "median": 26.0,
+       "q1": 20.5,
+       "q3": 26.0,
+       "n": 4,
+       "n_censored_at_max_offset": 3
+      },
+      "first_above_brackets": {
+       "[4, 5)": 1,
+       ">= 26": 3
+      }
+     }
+    }
+   }
+  }
+ },
+ "test_listed_breakdown": {
+  "listed": 85,
+  "source": "sanctions CSV, first listing in a test package",
+  "stored": 83,
+  "not_found_in_gfw": 1,
+  "no_black_sea_event_in_window": 57,
+  "insufficient_ais": 0,
+  "scored": 25,
+  "not_stored_invalid_imo_or_type": 2
+ },
+ "summary_sentence": "Of the 25 vessels sanctioned in 2026 that we could score (out of 85 listed; of the other 60, 57 have no Black Sea activity in GFW in the 180 days before listing, 1 was not found in GFW, 2 are not of an allowed vessel type or have no valid IMO), 8 were above the alert threshold (score 90) on the day before listing and had been above it continuously for a median of 16 weeks; at the same threshold 8 of the 119 comparison vessels were also flagged.",
+ "class_stats_train": {
+  "positives": {
+   "n": 200,
+   "stats": {
+    "raw:n_gaps": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:gap_hours": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:n_gaps_intentional": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:max_gap_hours": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:n_loitering": {
+     "median": 1.0,
+     "mean": 3.75
+    },
+    "raw:loitering_hours": {
+     "median": 1.6729166666666666,
+     "mean": 78.87516944444444
+    },
+    "raw:n_encounters": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:n_port_visits": {
+     "median": 4.0,
+     "mean": 7.415
+    },
+    "raw:n_port_visits_ru": {
+     "median": 2.0,
+     "mean": 4.62
+    },
+    "raw:share_port_visits_ru": {
+     "median": 0.5,
+     "mean": 0.4914173605591523
+    },
+    "raw:n_gaps_world": {
+     "median": 0.0,
+     "mean": 0.01
+    },
+    "raw:gap_hours_world": {
+     "median": 0.0,
+     "mean": 0.8170249999999999
+    },
+    "raw:n_loitering_world": {
+     "median": 5.5,
+     "mean": 10.04
+    },
+    "raw:loitering_hours_world": {
+     "median": 88.89083333333333,
+     "mean": 221.72445694444446
+    },
+    "raw:n_port_visits_world": {
+     "median": 15.0,
+     "mean": 16.34
+    },
+    "raw:n_port_visits_ru_world": {
+     "median": 4.0,
+     "mean": 6.1
+    },
+    "raw:n_identities": {
+     "median": 4.0,
+     "mean": 3.605
+    },
+    "raw:n_flags": {
+     "median": 3.0,
+     "mean": 3.3
+    },
+    "raw:n_names": {
+     "median": 3.0,
+     "mean": 2.715
+    },
+    "inputs:gaps_per30": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "inputs:gap_hours_per30": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "inputs:gaps_intentional_per30": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "inputs:max_gap_hours": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "inputs:loitering_per30": {
+     "median": 0.16666666666666666,
+     "mean": 0.6298249803231486
+    },
+    "inputs:loitering_hours_per30": {
+     "median": 0.2788200460142301,
+     "mean": 13.250331140556327
+    },
+    "inputs:port_visits_per30": {
+     "median": 0.6666763333023331,
+     "mean": 1.256142621954854
+    },
+    "inputs:port_visits_ru_per30": {
+     "median": 0.3333333333333333,
+     "mean": 0.7819804333930866
+    },
+    "inputs:share_port_visits_ru": {
+     "median": 0.5,
+     "mean": 0.4914173605591523
+    },
+    "inputs:gaps_world_per30": {
+     "median": 0.0,
+     "mean": 0.0016666666666666666
+    },
+    "inputs:gap_hours_world_per30": {
+     "median": 0.0,
+     "mean": 0.13617083333333332
+    },
+    "inputs:loitering_world_per30": {
+     "median": 0.9166885299537322,
+     "mean": 1.700561117760546
+    },
+    "inputs:loitering_hours_world_per30": {
+     "median": 14.81547974618689,
+     "mean": 37.39408529901797
+    },
+    "inputs:port_visits_ru_world_per30": {
+     "median": 0.6666666666666666,
+     "mean": 1.0314083019545475
+    },
+    "inputs:n_identities": {
+     "median": 4.0,
+     "mean": 3.605
+    },
+    "inputs:n_flags": {
+     "median": 3.0,
+     "mean": 3.3
+    },
+    "inputs:n_names": {
+     "median": 3.0,
+     "mean": 2.715
+    }
+   }
+  },
+  "controls": {
+   "n": 960,
+   "stats": {
+    "raw:n_gaps": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:gap_hours": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:n_gaps_intentional": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:max_gap_hours": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:n_loitering": {
+     "median": 0.0,
+     "mean": 2.1489583333333333
+    },
+    "raw:loitering_hours": {
+     "median": 0.0,
+     "mean": 39.75401967592593
+    },
+    "raw:n_encounters": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "raw:n_port_visits": {
+     "median": 7.0,
+     "mean": 11.428125
+    },
+    "raw:n_port_visits_ru": {
+     "median": 0.0,
+     "mean": 4.169791666666667
+    },
+    "raw:share_port_visits_ru": {
+     "median": 0.0,
+     "mean": 0.2739266157551701
+    },
+    "raw:n_gaps_world": {
+     "median": 0.0,
+     "mean": 0.030208333333333334
+    },
+    "raw:gap_hours_world": {
+     "median": 0.0,
+     "mean": 1.6353726851851853
+    },
+    "raw:n_loitering_world": {
+     "median": 1.0,
+     "mean": 4.35
+    },
+    "raw:loitering_hours_world": {
+     "median": 5.227500000000001,
+     "mean": 72.24925810185185
+    },
+    "raw:n_port_visits_world": {
+     "median": 23.0,
+     "mean": 25.5625
+    },
+    "raw:n_port_visits_ru_world": {
+     "median": 0.0,
+     "mean": 4.772916666666666
+    },
+    "raw:n_identities": {
+     "median": 2.0,
+     "mean": 2.490625
+    },
+    "raw:n_flags": {
+     "median": 2.0,
+     "mean": 2.2
+    },
+    "raw:n_names": {
+     "median": 2.0,
+     "mean": 1.890625
+    },
+    "inputs:gaps_per30": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "inputs:gap_hours_per30": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "inputs:gaps_intentional_per30": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "inputs:max_gap_hours": {
+     "median": 0.0,
+     "mean": 0.0
+    },
+    "inputs:loitering_per30": {
+     "median": 0.0,
+     "mean": 0.3582425256362376
+    },
+    "inputs:loitering_hours_per30": {
+     "median": 0.0,
+     "mean": 6.627047237216974
+    },
+    "inputs:port_visits_per30": {
+     "median": 1.2153014605539787,
+     "mean": 1.9181948399547462
+    },
+    "inputs:port_visits_ru_per30": {
+     "median": 0.0,
+     "mean": 0.6989926904768342
+    },
+    "inputs:share_port_visits_ru": {
+     "median": 0.0,
+     "mean": 0.2739266157551701
+    },
+    "inputs:gaps_world_per30": {
+     "median": 0.0,
+     "mean": 0.005034728473862225
+    },
+    "inputs:gap_hours_world_per30": {
+     "median": 0.0,
+     "mean": 0.2725621950356273
+    },
+    "inputs:loitering_world_per30": {
+     "median": 0.16666666666666666,
+     "mean": 0.7257360285476768
+    },
+    "inputs:loitering_hours_world_per30": {
+     "median": 0.8712500000000001,
+     "mean": 12.06869046692276
+    },
+    "inputs:port_visits_ru_world_per30": {
+     "median": 0.0,
+     "mean": 0.7995642699651067
+    },
+    "inputs:n_identities": {
+     "median": 2.0,
+     "mean": 2.490625
+    },
+    "inputs:n_flags": {
+     "median": 2.0,
+     "mean": 2.2
+    },
+    "inputs:n_names": {
+     "median": 2.0,
+     "mean": 1.890625
+    }
+   }
+  }
+ },
+ "score_dynamics_test": {
+  "threshold_score": 90.0,
+  "weeks": 26,
+  "identity_inputs": [
+   "n_identities",
+   "n_flags",
+   "n_names"
+  ],
+  "share_definition": "sum of coef*z over the identity inputs / sum of coef*z over all inputs, at the cutoff; only vessels with a positive total",
+  "positives": {
+   "n_flagged_at_cutoff": 8,
+   "n_scoreable_at_weeks": 5,
+   "abs_score_change_median": 15.9375,
+   "abs_score_change_max": 42.70833333333333,
+   "n_identity_inputs_unchanged": 3,
+   "n_with_positive_total": 8,
+   "identity_share_median": 0.6297094027472425,
+   "identity_share_min": 0.4023639117410499,
+   "identity_share_max": 0.8351680976804426,
+   "flagged_by_type": {
+    "CARGO": 1,
+    "OTHER_NON_FISHING": 7
+   }
+  },
+  "controls": {
+   "n_flagged_at_cutoff": 8,
+   "n_scoreable_at_weeks": 7,
+   "abs_score_change_median": 4.6875,
+   "abs_score_change_max": 22.91666666666667,
+   "n_identity_inputs_unchanged": 7,
+   "n_with_positive_total": 8,
+   "identity_share_median": 0.66503100580517,
+   "identity_share_min": 0.019025841100956883,
+   "identity_share_max": 0.9171226493385937,
+   "flagged_by_type": {
+    "CARGO": 7,
+    "OTHER_NON_FISHING": 1
+   }
+  }
+ },
+ "permutation_test": {
+  "n_perm": 200,
+  "real_test_pr_auc": 0.3463078043155604,
+  "perm_mean": 0.20088764915755697,
+  "perm_q95": 0.31827141010871823,
+  "perm_max": 0.38016730513669983,
+  "n_perm_ge_real": 2,
+  "p_value": 0.014925373134328358,
+  "method": "train labels shuffled within each train cohort, model refitted, test PR-AUC recorded"
+ },
+ "feature_set_comparison": {
+  "all": {
+   "features_used": [
+    "loitering_per30",
+    "loitering_hours_per30",
+    "port_visits_per30",
+    "port_visits_ru_per30",
+    "share_port_visits_ru",
+    "gaps_world_per30",
+    "gap_hours_world_per30",
+    "loitering_world_per30",
+    "loitering_hours_world_per30",
+    "port_visits_ru_world_per30",
+    "n_identities",
+    "n_flags",
+    "n_names"
+   ],
+   "test": {
+    "n": 144,
+    "n_positive": 25,
+    "pr_auc": 0.43534228864950686,
+    "prevalence": 0.1736111111111111,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.5,
+      "recall": 0.2,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.4,
+      "recall": 0.4,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.3,
+      "recall": 0.6,
+      "k_exceeds_n": false
+     }
+    },
+    "pr_auc_ci95": {
+     "low": 0.25292762141130043,
+     "high": 0.6181309040112277,
+     "n_boot_used": 1000,
+     "level": 0.95
+    }
+   },
+   "train_reference": {
+    "n": 1160,
+    "n_positive": 200,
+    "pr_auc": 0.6704102156986966,
+    "prevalence": 0.1724137931034483,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 1.0,
+      "recall": 0.05,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 1.0,
+      "recall": 0.125,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.9,
+      "recall": 0.225,
+      "k_exceeds_n": false
+     },
+     "200": {
+      "precision": 0.61,
+      "recall": 0.61,
+      "k_exceeds_n": false
+     }
+    }
+   },
+   "coefficients": {
+    "loitering_per30": 0.15569371783076583,
+    "loitering_hours_per30": -0.4402256174378105,
+    "port_visits_per30": -0.8669038131103302,
+    "port_visits_ru_per30": -0.940783572896688,
+    "share_port_visits_ru": 0.4895877295366564,
+    "gaps_world_per30": -0.7426689691896091,
+    "gap_hours_world_per30": 0.4835730857296227,
+    "loitering_world_per30": 0.19492898362689645,
+    "loitering_hours_world_per30": 0.45633543942051025,
+    "port_visits_ru_world_per30": 2.0299323381183947,
+    "n_identities": -0.32806767714924095,
+    "n_flags": 0.8811260170450297,
+    "n_names": 0.5122213128829475
+   },
+   "train_controls_share_at_or_above": {
+    "80": 0.2,
+    "90": 0.1,
+    "95": 0.05
+   },
+   "per_cohort_test": {
+    "20th": {
+     "model": {
+      "n": 77,
+      "n_positive": 13,
+      "pr_auc": 0.5791802003241953,
+      "prevalence": 0.16883116883116883,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.6,
+        "recall": 0.46153846153846156,
+        "k_exceeds_n": false
+       },
+       "13": {
+        "precision": 0.5384615384615384,
+        "recall": 0.5384615384615384,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.36,
+        "recall": 0.6923076923076923,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.24,
+        "recall": 0.9230769230769231,
+        "k_exceeds_n": false
+       }
+      },
+      "pr_auc_ci95": {
+       "low": 0.3104760144059454,
+       "high": 0.8167144473052181,
+       "n_boot_used": 1000,
+       "level": 0.95
+      }
+     },
+     "baseline": {
+      "n": 77,
+      "n_positive": 13,
+      "pr_auc": 0.16883116883116883,
+      "prevalence": 0.16883116883116883,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.16883116883116883,
+        "recall": 0.12987012987012986,
+        "k_exceeds_n": false
+       },
+       "13": {
+        "precision": 0.16883116883116883,
+        "recall": 0.16883116883116883,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.16883116883116883,
+        "recall": 0.3246753246753247,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.16883116883116883,
+        "recall": 0.6493506493506493,
+        "k_exceeds_n": false
+       }
+      }
+     }
+    },
+    "21st": {
+     "model": {
+      "n": 67,
+      "n_positive": 12,
+      "pr_auc": 0.26597298085057075,
+      "prevalence": 0.1791044776119403,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.2,
+        "recall": 0.16666666666666666,
+        "k_exceeds_n": false
+       },
+       "12": {
+        "precision": 0.16666666666666666,
+        "recall": 0.16666666666666666,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.24,
+        "recall": 0.5,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.22,
+        "recall": 0.9166666666666666,
+        "k_exceeds_n": false
+       }
+      },
+      "pr_auc_ci95": {
+       "low": 0.12979428543650584,
+       "high": 0.5277420346122212,
+       "n_boot_used": 1000,
+       "level": 0.95
+      }
+     },
+     "baseline": {
+      "n": 67,
+      "n_positive": 12,
+      "pr_auc": 0.1791044776119403,
+      "prevalence": 0.1791044776119403,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.1476923076923077,
+        "recall": 0.12307692307692308,
+        "k_exceeds_n": false
+       },
+       "12": {
+        "precision": 0.15384615384615385,
+        "recall": 0.15384615384615385,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.16984615384615384,
+        "recall": 0.35384615384615387,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.17723076923076925,
+        "recall": 0.7384615384615385,
+        "k_exceeds_n": false
+       }
+      }
+     }
+    }
+   },
+   "features_dropped_zero_variance": [
+    "gaps_per30",
+    "gap_hours_per30",
+    "gaps_intentional_per30",
+    "max_gap_hours"
+   ],
+   "early_warning": {
+    "by_threshold": {
+     "80": {
+      "threshold_score": 80.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 11,
+       "n_ever_above": 18,
+       "sustained_weeks": {
+        "median": 20.0,
+        "q1": 14.0,
+        "q3": 26.0,
+        "n": 11,
+        "n_censored_at_max_offset": 4
+       },
+       "sustained_brackets": {
+        "[4, 5)": 1,
+        "[6, 7)": 1,
+        "[13, 14)": 1,
+        "[15, 16)": 2,
+        "[20, 21)": 1,
+        "[23, 24)": 1,
+        ">= 26": 4
+       },
+       "first_above_weeks": {
+        "median": 22.5,
+        "q1": 15.0,
+        "q3": 26.0,
+        "n": 18,
+        "n_censored_at_max_offset": 8
+       },
+       "first_above_brackets": {
+        "[4, 5)": 1,
+        "[6, 7)": 1,
+        "[12, 13)": 1,
+        "[13, 14)": 1,
+        "[15, 16)": 2,
+        "[20, 21)": 1,
+        "[21, 22)": 1,
+        "[22, 23)": 1,
+        "[23, 24)": 1,
+        ">= 26": 8
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 21,
+       "n_ever_above": 33,
+       "sustained_weeks": {
+        "median": 19.0,
+        "q1": 7.0,
+        "q3": 26.0,
+        "n": 21,
+        "n_censored_at_max_offset": 6
+       },
+       "sustained_brackets": {
+        "[2, 3)": 1,
+        "[3, 4)": 1,
+        "[4, 5)": 1,
+        "[5, 6)": 1,
+        "[6, 7)": 1,
+        "[7, 8)": 1,
+        "[9, 10)": 1,
+        "[14, 15)": 1,
+        "[16, 17)": 1,
+        "[18, 19)": 1,
+        "[19, 20)": 3,
+        "[20, 21)": 1,
+        "[24, 25)": 1,
+        ">= 26": 6
+       },
+       "first_above_weeks": {
+        "median": 25.0,
+        "q1": 16.0,
+        "q3": 26.0,
+        "n": 33,
+        "n_censored_at_max_offset": 16
+       },
+       "first_above_brackets": {
+        "[3, 4)": 1,
+        "[4, 5)": 1,
+        "[5, 6)": 1,
+        "[6, 7)": 1,
+        "[10, 11)": 1,
+        "[11, 12)": 1,
+        "[12, 13)": 1,
+        "[15, 16)": 1,
+        "[16, 17)": 1,
+        "[18, 19)": 1,
+        "[19, 20)": 1,
+        "[20, 21)": 1,
+        "[24, 25)": 3,
+        "[25, 26)": 2,
+        ">= 26": 16
+       }
+      }
+     },
+     "90": {
+      "threshold_score": 90.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 9,
+       "n_ever_above": 16,
+       "sustained_weeks": {
+        "median": 20.0,
+        "q1": 11.0,
+        "q3": 26.0,
+        "n": 9,
+        "n_censored_at_max_offset": 3
+       },
+       "sustained_brackets": {
+        "[3, 4)": 1,
+        "[6, 7)": 1,
+        "[11, 12)": 1,
+        "[15, 16)": 1,
+        "[20, 21)": 1,
+        "[23, 24)": 1,
+        ">= 26": 3
+       },
+       "first_above_weeks": {
+        "median": 21.5,
+        "q1": 14.5,
+        "q3": 26.0,
+        "n": 16,
+        "n_censored_at_max_offset": 6
+       },
+       "first_above_brackets": {
+        "[3, 4)": 1,
+        "[6, 7)": 1,
+        "[12, 13)": 1,
+        "[13, 14)": 1,
+        "[15, 16)": 1,
+        "[16, 17)": 1,
+        "[20, 21)": 1,
+        "[21, 22)": 1,
+        "[22, 23)": 1,
+        "[23, 24)": 1,
+        ">= 26": 6
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 9,
+       "n_ever_above": 25,
+       "sustained_weeks": {
+        "median": 20.0,
+        "q1": 15.0,
+        "q3": 21.0,
+        "n": 9,
+        "n_censored_at_max_offset": 0
+       },
+       "sustained_brackets": {
+        "[7, 8)": 1,
+        "[14, 15)": 1,
+        "[15, 16)": 1,
+        "[17, 18)": 1,
+        "[20, 21)": 2,
+        "[21, 22)": 1,
+        "[22, 23)": 1,
+        "[23, 24)": 1
+       },
+       "first_above_weeks": {
+        "median": 25.0,
+        "q1": 20.0,
+        "q3": 26.0,
+        "n": 25,
+        "n_censored_at_max_offset": 11
+       },
+       "first_above_brackets": {
+        "[10, 11)": 1,
+        "[11, 12)": 1,
+        "[12, 13)": 1,
+        "[15, 16)": 1,
+        "[18, 19)": 1,
+        "[20, 21)": 3,
+        "[23, 24)": 1,
+        "[24, 25)": 2,
+        "[25, 26)": 3,
+        ">= 26": 11
+       }
+      }
+     },
+     "95": {
+      "threshold_score": 95.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 7,
+       "n_ever_above": 12,
+       "sustained_weeks": {
+        "median": 20.0,
+        "q1": 13.0,
+        "q3": 24.5,
+        "n": 7,
+        "n_censored_at_max_offset": 2
+       },
+       "sustained_brackets": {
+        "[6, 7)": 1,
+        "[11, 12)": 1,
+        "[15, 16)": 1,
+        "[20, 21)": 1,
+        "[23, 24)": 1,
+        ">= 26": 2
+       },
+       "first_above_weeks": {
+        "median": 19.0,
+        "q1": 14.25,
+        "q3": 26.0,
+        "n": 12,
+        "n_censored_at_max_offset": 4
+       },
+       "first_above_brackets": {
+        "[6, 7)": 1,
+        "[8, 9)": 1,
+        "[12, 13)": 1,
+        "[15, 16)": 1,
+        "[17, 18)": 1,
+        "[18, 19)": 1,
+        "[20, 21)": 1,
+        "[23, 24)": 1,
+        ">= 26": 4
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 5,
+       "n_ever_above": 17,
+       "sustained_weeks": {
+        "median": 15.0,
+        "q1": 14.0,
+        "q3": 15.0,
+        "n": 5,
+        "n_censored_at_max_offset": 0
+       },
+       "sustained_brackets": {
+        "[7, 8)": 1,
+        "[14, 15)": 1,
+        "[15, 16)": 2,
+        "[16, 17)": 1
+       },
+       "first_above_weeks": {
+        "median": 22.0,
+        "q1": 16.0,
+        "q3": 25.0,
+        "n": 17,
+        "n_censored_at_max_offset": 4
+       },
+       "first_above_brackets": {
+        "[10, 11)": 1,
+        "[11, 12)": 1,
+        "[15, 16)": 2,
+        "[16, 17)": 1,
+        "[18, 19)": 1,
+        "[19, 20)": 1,
+        "[20, 21)": 1,
+        "[22, 23)": 1,
+        "[24, 25)": 2,
+        "[25, 26)": 2,
+        ">= 26": 4
+       }
+      }
+     }
+    },
+    "offsets_weeks": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "summary_sentence": "Of the 25 vessels sanctioned in 2026 that we could score (out of 85 listed; of the other 60, 57 have no Black Sea activity in GFW in the 180 days before listing, 1 was not found in GFW, 2 are not of an allowed vessel type or have no valid IMO), 9 were above the alert threshold (score 90) on the day before listing and had been above it continuously for a median of 20 weeks; at the same threshold 9 of the 119 comparison vessels were also flagged."
+  },
+  "no_region_volume": {
+   "features_used": [
+    "share_port_visits_ru",
+    "gaps_world_per30",
+    "gap_hours_world_per30",
+    "loitering_world_per30",
+    "loitering_hours_world_per30",
+    "port_visits_ru_world_per30",
+    "n_identities",
+    "n_flags",
+    "n_names"
+   ],
+   "test": {
+    "n": 144,
+    "n_positive": 25,
+    "pr_auc": 0.3463078043155604,
+    "prevalence": 0.1736111111111111,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.5,
+      "recall": 0.2,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.32,
+      "recall": 0.32,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.24,
+      "recall": 0.48,
+      "k_exceeds_n": false
+     }
+    },
+    "pr_auc_ci95": {
+     "low": 0.2021590050446068,
+     "high": 0.5575462304041228,
+     "n_boot_used": 1000,
+     "level": 0.95
+    }
+   },
+   "train_reference": {
+    "n": 1160,
+    "n_positive": 200,
+    "pr_auc": 0.5814914070073428,
+    "prevalence": 0.1724137931034483,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.9,
+      "recall": 0.045,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.92,
+      "recall": 0.115,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.82,
+      "recall": 0.205,
+      "k_exceeds_n": false
+     },
+     "200": {
+      "precision": 0.53,
+      "recall": 0.53,
+      "k_exceeds_n": false
+     }
+    }
+   },
+   "coefficients": {
+    "share_port_visits_ru": 0.5273048588046351,
+    "gaps_world_per30": -0.549227755201662,
+    "gap_hours_world_per30": 0.3384517000297457,
+    "loitering_world_per30": 0.1131887386432133,
+    "loitering_hours_world_per30": 0.46162242722366487,
+    "port_visits_ru_world_per30": 0.47144143097103086,
+    "n_identities": -0.3778371141365594,
+    "n_flags": 0.9383391104743168,
+    "n_names": 0.4357433461047884
+   },
+   "train_controls_share_at_or_above": {
+    "80": 0.2,
+    "90": 0.1,
+    "95": 0.05
+   },
+   "per_cohort_test": {
+    "20th": {
+     "model": {
+      "n": 77,
+      "n_positive": 13,
+      "pr_auc": 0.4272633938785182,
+      "prevalence": 0.16883116883116883,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.6,
+        "recall": 0.46153846153846156,
+        "k_exceeds_n": false
+       },
+       "13": {
+        "precision": 0.5384615384615384,
+        "recall": 0.5384615384615384,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.32,
+        "recall": 0.6153846153846154,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.24,
+        "recall": 0.9230769230769231,
+        "k_exceeds_n": false
+       }
+      },
+      "pr_auc_ci95": {
+       "low": 0.21460042650289005,
+       "high": 0.7373957859267358,
+       "n_boot_used": 1000,
+       "level": 0.95
+      }
+     },
+     "baseline": {
+      "n": 77,
+      "n_positive": 13,
+      "pr_auc": 0.16883116883116883,
+      "prevalence": 0.16883116883116883,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.16883116883116883,
+        "recall": 0.12987012987012986,
+        "k_exceeds_n": false
+       },
+       "13": {
+        "precision": 0.16883116883116883,
+        "recall": 0.16883116883116883,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.16883116883116883,
+        "recall": 0.3246753246753247,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.16883116883116883,
+        "recall": 0.6493506493506493,
+        "k_exceeds_n": false
+       }
+      }
+     }
+    },
+    "21st": {
+     "model": {
+      "n": 67,
+      "n_positive": 12,
+      "pr_auc": 0.2764635957077159,
+      "prevalence": 0.1791044776119403,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.1,
+        "recall": 0.08333333333333333,
+        "k_exceeds_n": false
+       },
+       "12": {
+        "precision": 0.16666666666666666,
+        "recall": 0.16666666666666666,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.24,
+        "recall": 0.5,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.18,
+        "recall": 0.75,
+        "k_exceeds_n": false
+       }
+      },
+      "pr_auc_ci95": {
+       "low": 0.1103150893638802,
+       "high": 0.4936670150435814,
+       "n_boot_used": 1000,
+       "level": 0.95
+      }
+     },
+     "baseline": {
+      "n": 67,
+      "n_positive": 12,
+      "pr_auc": 0.1791044776119403,
+      "prevalence": 0.1791044776119403,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.1476923076923077,
+        "recall": 0.12307692307692308,
+        "k_exceeds_n": false
+       },
+       "12": {
+        "precision": 0.15384615384615385,
+        "recall": 0.15384615384615385,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.16984615384615384,
+        "recall": 0.35384615384615387,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.17723076923076925,
+        "recall": 0.7384615384615385,
+        "k_exceeds_n": false
+       }
+      }
+     }
+    }
+   },
+   "early_warning": {
+    "by_threshold": {
+     "80": {
+      "threshold_score": 80.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 11,
+       "n_ever_above": 16,
+       "sustained_weeks": {
+        "median": 18.0,
+        "q1": 9.0,
+        "q3": 23.5,
+        "n": 11,
+        "n_censored_at_max_offset": 2
+       },
+       "sustained_brackets": {
+        "[0, 1)": 1,
+        "[3, 4)": 1,
+        "[6, 7)": 1,
+        "[12, 13)": 1,
+        "[15, 16)": 1,
+        "[18, 19)": 1,
+        "[20, 21)": 1,
+        "[23, 24)": 1,
+        "[24, 25)": 1,
+        ">= 26": 2
+       },
+       "first_above_weeks": {
+        "median": 23.5,
+        "q1": 17.25,
+        "q3": 26.0,
+        "n": 16,
+        "n_censored_at_max_offset": 7
+       },
+       "first_above_brackets": {
+        "[3, 4)": 1,
+        "[12, 13)": 2,
+        "[15, 16)": 1,
+        "[18, 19)": 2,
+        "[20, 21)": 1,
+        "[23, 24)": 1,
+        "[24, 25)": 1,
+        ">= 26": 7
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 22,
+       "n_ever_above": 31,
+       "sustained_weeks": {
+        "median": 20.0,
+        "q1": 11.0,
+        "q3": 25.75,
+        "n": 22,
+        "n_censored_at_max_offset": 6
+       },
+       "sustained_brackets": {
+        "[1, 2)": 1,
+        "[2, 3)": 1,
+        "[5, 6)": 1,
+        "[7, 8)": 2,
+        "[10, 11)": 1,
+        "[14, 15)": 1,
+        "[16, 17)": 1,
+        "[17, 18)": 1,
+        "[19, 20)": 2,
+        "[21, 22)": 1,
+        "[23, 24)": 1,
+        "[25, 26)": 3,
+        ">= 26": 6
+       },
+       "first_above_weeks": {
+        "median": 25.0,
+        "q1": 14.5,
+        "q3": 26.0,
+        "n": 31,
+        "n_censored_at_max_offset": 13
+       },
+       "first_above_brackets": {
+        "[1, 2)": 1,
+        "[2, 3)": 1,
+        "[3, 4)": 1,
+        "[5, 6)": 1,
+        "[6, 7)": 1,
+        "[10, 11)": 2,
+        "[13, 14)": 1,
+        "[16, 17)": 1,
+        "[18, 19)": 1,
+        "[19, 20)": 1,
+        "[21, 22)": 1,
+        "[23, 24)": 1,
+        "[24, 25)": 1,
+        "[25, 26)": 4,
+        ">= 26": 13
+       }
+      }
+     },
+     "90": {
+      "threshold_score": 90.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 8,
+       "n_ever_above": 12,
+       "sustained_weeks": {
+        "median": 16.0,
+        "q1": 11.5,
+        "q3": 23.75,
+        "n": 8,
+        "n_censored_at_max_offset": 2
+       },
+       "sustained_brackets": {
+        "[6, 7)": 1,
+        "[10, 11)": 1,
+        "[12, 13)": 1,
+        "[15, 16)": 1,
+        "[17, 18)": 1,
+        "[23, 24)": 1,
+        ">= 26": 2
+       },
+       "first_above_weeks": {
+        "median": 20.0,
+        "q1": 15.0,
+        "q3": 26.0,
+        "n": 12,
+        "n_censored_at_max_offset": 5
+       },
+       "first_above_brackets": {
+        "[6, 7)": 1,
+        "[12, 13)": 1,
+        "[15, 16)": 2,
+        "[17, 18)": 2,
+        "[23, 24)": 1,
+        ">= 26": 5
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 8,
+       "n_ever_above": 17,
+       "sustained_weeks": {
+        "median": 16.0,
+        "q1": 13.25,
+        "q3": 20.25,
+        "n": 8,
+        "n_censored_at_max_offset": 1
+       },
+       "sustained_brackets": {
+        "[7, 8)": 1,
+        "[11, 12)": 1,
+        "[14, 15)": 1,
+        "[15, 16)": 1,
+        "[17, 18)": 1,
+        "[20, 21)": 1,
+        "[21, 22)": 1,
+        ">= 26": 1
+       },
+       "first_above_weeks": {
+        "median": 25.0,
+        "q1": 17.0,
+        "q3": 26.0,
+        "n": 17,
+        "n_censored_at_max_offset": 7
+       },
+       "first_above_brackets": {
+        "[3, 4)": 1,
+        "[10, 11)": 1,
+        "[11, 12)": 1,
+        "[15, 16)": 1,
+        "[17, 18)": 1,
+        "[18, 19)": 1,
+        "[20, 21)": 2,
+        "[25, 26)": 2,
+        ">= 26": 7
+       }
+      }
+     },
+     "95": {
+      "threshold_score": 95.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 7,
+       "n_ever_above": 10,
+       "sustained_weeks": {
+        "median": 11.0,
+        "q1": 5.0,
+        "q3": 17.5,
+        "n": 7,
+        "n_censored_at_max_offset": 1
+       },
+       "sustained_brackets": {
+        "[0, 1)": 1,
+        "[4, 5)": 1,
+        "[6, 7)": 1,
+        "[11, 12)": 1,
+        "[12, 13)": 1,
+        "[23, 24)": 1,
+        ">= 26": 1
+       },
+       "first_above_weeks": {
+        "median": 20.0,
+        "q1": 12.25,
+        "q3": 26.0,
+        "n": 10,
+        "n_censored_at_max_offset": 4
+       },
+       "first_above_brackets": {
+        "[4, 5)": 1,
+        "[6, 7)": 1,
+        "[12, 13)": 1,
+        "[13, 14)": 1,
+        "[17, 18)": 1,
+        "[23, 24)": 1,
+        ">= 26": 4
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 5,
+       "n_ever_above": 12,
+       "sustained_weeks": {
+        "median": 14.0,
+        "q1": 13.0,
+        "q3": 15.0,
+        "n": 5,
+        "n_censored_at_max_offset": 0
+       },
+       "sustained_brackets": {
+        "[7, 8)": 1,
+        "[13, 14)": 1,
+        "[14, 15)": 1,
+        "[15, 16)": 1,
+        "[17, 18)": 1
+       },
+       "first_above_weeks": {
+        "median": 26.0,
+        "q1": 23.25,
+        "q3": 26.0,
+        "n": 12,
+        "n_censored_at_max_offset": 7
+       },
+       "first_above_brackets": {
+        "[13, 14)": 1,
+        "[15, 16)": 1,
+        "[18, 19)": 1,
+        "[25, 26)": 2,
+        ">= 26": 7
+       }
+      }
+     }
+    },
+    "offsets_weeks": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "summary_sentence": "Of the 25 vessels sanctioned in 2026 that we could score (out of 85 listed; of the other 60, 57 have no Black Sea activity in GFW in the 180 days before listing, 1 was not found in GFW, 2 are not of an allowed vessel type or have no valid IMO), 8 were above the alert threshold (score 90) on the day before listing and had been above it continuously for a median of 16 weeks; at the same threshold 8 of the 119 comparison vessels were also flagged."
+  },
+  "identity_only": {
+   "features_used": [
+    "n_identities",
+    "n_flags",
+    "n_names"
+   ],
+   "test": {
+    "n": 144,
+    "n_positive": 25,
+    "pr_auc": 0.2977081048220478,
+    "prevalence": 0.1736111111111111,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.5,
+      "recall": 0.2,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.3285714285714285,
+      "recall": 0.3285714285714285,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.308,
+      "recall": 0.616,
+      "k_exceeds_n": false
+     }
+    },
+    "pr_auc_ci95": {
+     "low": 0.18254483296625187,
+     "high": 0.47381809291315313,
+     "n_boot_used": 1000,
+     "level": 0.95
+    }
+   },
+   "train_reference": {
+    "n": 1160,
+    "n_positive": 200,
+    "pr_auc": 0.39312168303605527,
+    "prevalence": 0.1724137931034483,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.5,
+      "recall": 0.025,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.44,
+      "recall": 0.055,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.565,
+      "recall": 0.14125,
+      "k_exceeds_n": false
+     },
+     "200": {
+      "precision": 0.4393,
+      "recall": 0.4393,
+      "k_exceeds_n": false
+     }
+    }
+   },
+   "coefficients": {
+    "n_identities": -0.30681297313718897,
+    "n_flags": 0.7754213021806715,
+    "n_names": 0.4221296535156572
+   },
+   "train_controls_share_at_or_above": {
+    "80": 0.19479166666666667,
+    "90": 0.096875,
+    "95": 0.04895833333333333
+   },
+   "per_cohort_test": {
+    "20th": {
+     "model": {
+      "n": 77,
+      "n_positive": 13,
+      "pr_auc": 0.376140350877193,
+      "prevalence": 0.16883116883116883,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.5,
+        "recall": 0.38461538461538464,
+        "k_exceeds_n": false
+       },
+       "13": {
+        "precision": 0.46153846153846156,
+        "recall": 0.46153846153846156,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.36,
+        "recall": 0.6923076923076923,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.2,
+        "recall": 0.7692307692307693,
+        "k_exceeds_n": false
+       }
+      },
+      "pr_auc_ci95": {
+       "low": 0.18506751253132833,
+       "high": 0.6545569402183368,
+       "n_boot_used": 1000,
+       "level": 0.95
+      }
+     },
+     "baseline": {
+      "n": 77,
+      "n_positive": 13,
+      "pr_auc": 0.16883116883116883,
+      "prevalence": 0.16883116883116883,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.16883116883116883,
+        "recall": 0.12987012987012986,
+        "k_exceeds_n": false
+       },
+       "13": {
+        "precision": 0.16883116883116883,
+        "recall": 0.16883116883116883,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.16883116883116883,
+        "recall": 0.3246753246753247,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.16883116883116883,
+        "recall": 0.6493506493506493,
+        "k_exceeds_n": false
+       }
+      }
+     }
+    },
+    "21st": {
+     "model": {
+      "n": 67,
+      "n_positive": 12,
+      "pr_auc": 0.21053501810080755,
+      "prevalence": 0.1791044776119403,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.13,
+        "recall": 0.10833333333333334,
+        "k_exceeds_n": false
+       },
+       "12": {
+        "precision": 0.15833333333333333,
+        "recall": 0.15833333333333333,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.24,
+        "recall": 0.5,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.18,
+        "recall": 0.75,
+        "k_exceeds_n": false
+       }
+      },
+      "pr_auc_ci95": {
+       "low": 0.11110854444553943,
+       "high": 0.3998758345197973,
+       "n_boot_used": 1000,
+       "level": 0.95
+      }
+     },
+     "baseline": {
+      "n": 67,
+      "n_positive": 12,
+      "pr_auc": 0.1791044776119403,
+      "prevalence": 0.1791044776119403,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.1476923076923077,
+        "recall": 0.12307692307692308,
+        "k_exceeds_n": false
+       },
+       "12": {
+        "precision": 0.15384615384615385,
+        "recall": 0.15384615384615385,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.16984615384615384,
+        "recall": 0.35384615384615387,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.17723076923076925,
+        "recall": 0.7384615384615385,
+        "k_exceeds_n": false
+       }
+      }
+     }
+    }
+   },
+   "features_dropped_zero_variance": [],
+   "early_warning": {
+    "by_threshold": {
+     "80": {
+      "threshold_score": 80.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 14,
+       "n_ever_above": 14,
+       "sustained_weeks": {
+        "median": 26.0,
+        "q1": 16.25,
+        "q3": 26.0,
+        "n": 14,
+        "n_censored_at_max_offset": 8
+       },
+       "sustained_brackets": {
+        "[8, 9)": 1,
+        "[11, 12)": 1,
+        "[13, 14)": 1,
+        "[15, 16)": 1,
+        "[20, 21)": 1,
+        "[23, 24)": 1,
+        ">= 26": 8
+       },
+       "first_above_weeks": {
+        "median": 26.0,
+        "q1": 20.5,
+        "q3": 26.0,
+        "n": 14,
+        "n_censored_at_max_offset": 8
+       },
+       "first_above_brackets": {
+        "[8, 9)": 1,
+        "[11, 12)": 1,
+        "[15, 16)": 1,
+        "[20, 21)": 1,
+        "[22, 23)": 1,
+        "[23, 24)": 1,
+        ">= 26": 8
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 31,
+       "n_ever_above": 31,
+       "sustained_weeks": {
+        "median": 26.0,
+        "q1": 17.0,
+        "q3": 26.0,
+        "n": 31,
+        "n_censored_at_max_offset": 19
+       },
+       "sustained_brackets": {
+        "[5, 6)": 1,
+        "[6, 7)": 1,
+        "[7, 8)": 1,
+        "[10, 11)": 1,
+        "[11, 12)": 1,
+        "[12, 13)": 1,
+        "[14, 15)": 1,
+        "[16, 17)": 1,
+        "[18, 19)": 2,
+        "[19, 20)": 1,
+        "[22, 23)": 1,
+        ">= 26": 19
+       },
+       "first_above_weeks": {
+        "median": 26.0,
+        "q1": 22.0,
+        "q3": 26.0,
+        "n": 31,
+        "n_censored_at_max_offset": 23
+       },
+       "first_above_brackets": {
+        "[5, 6)": 1,
+        "[6, 7)": 1,
+        "[10, 11)": 1,
+        "[11, 12)": 1,
+        "[12, 13)": 1,
+        "[16, 17)": 1,
+        "[18, 19)": 2,
+        ">= 26": 23
+       }
+      }
+     },
+     "90": {
+      "threshold_score": 90.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 8,
+       "n_ever_above": 8,
+       "sustained_weeks": {
+        "median": 24.5,
+        "q1": 16.5,
+        "q3": 26.0,
+        "n": 8,
+        "n_censored_at_max_offset": 4
+       },
+       "sustained_brackets": {
+        "[11, 12)": 1,
+        "[15, 16)": 1,
+        "[17, 18)": 1,
+        "[23, 24)": 1,
+        ">= 26": 4
+       },
+       "first_above_weeks": {
+        "median": 24.5,
+        "q1": 16.5,
+        "q3": 26.0,
+        "n": 8,
+        "n_censored_at_max_offset": 4
+       },
+       "first_above_brackets": {
+        "[11, 12)": 1,
+        "[15, 16)": 1,
+        "[17, 18)": 1,
+        "[23, 24)": 1,
+        ">= 26": 4
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 16,
+       "n_ever_above": 16,
+       "sustained_weeks": {
+        "median": 22.0,
+        "q1": 9.25,
+        "q3": 26.0,
+        "n": 16,
+        "n_censored_at_max_offset": 8
+       },
+       "sustained_brackets": {
+        "[5, 6)": 1,
+        "[6, 7)": 2,
+        "[7, 8)": 1,
+        "[10, 11)": 1,
+        "[14, 15)": 1,
+        "[16, 17)": 1,
+        "[18, 19)": 1,
+        ">= 26": 8
+       },
+       "first_above_weeks": {
+        "median": 26.0,
+        "q1": 14.5,
+        "q3": 26.0,
+        "n": 16,
+        "n_censored_at_max_offset": 10
+       },
+       "first_above_brackets": {
+        "[5, 6)": 1,
+        "[6, 7)": 2,
+        "[10, 11)": 1,
+        "[16, 17)": 1,
+        "[18, 19)": 1,
+        ">= 26": 10
+       }
+      }
+     },
+     "95": {
+      "threshold_score": 95.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 5,
+       "n_ever_above": 5,
+       "sustained_weeks": {
+        "median": 15.0,
+        "q1": 5.0,
+        "q3": 23.0,
+        "n": 5,
+        "n_censored_at_max_offset": 1
+       },
+       "sustained_brackets": {
+        "[5, 6)": 2,
+        "[15, 16)": 1,
+        "[23, 24)": 1,
+        ">= 26": 1
+       },
+       "first_above_weeks": {
+        "median": 15.0,
+        "q1": 5.0,
+        "q3": 23.0,
+        "n": 5,
+        "n_censored_at_max_offset": 1
+       },
+       "first_above_brackets": {
+        "[5, 6)": 2,
+        "[15, 16)": 1,
+        "[23, 24)": 1,
+        ">= 26": 1
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 6,
+       "n_ever_above": 6,
+       "sustained_weeks": {
+        "median": 26.0,
+        "q1": 11.75,
+        "q3": 26.0,
+        "n": 6,
+        "n_censored_at_max_offset": 4
+       },
+       "sustained_brackets": {
+        "[6, 7)": 1,
+        "[7, 8)": 1,
+        ">= 26": 4
+       },
+       "first_above_weeks": {
+        "median": 26.0,
+        "q1": 26.0,
+        "q3": 26.0,
+        "n": 6,
+        "n_censored_at_max_offset": 5
+       },
+       "first_above_brackets": {
+        "[6, 7)": 1,
+        ">= 26": 5
+       }
+      }
+     }
+    },
+    "offsets_weeks": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "summary_sentence": "Of the 25 vessels sanctioned in 2026 that we could score (out of 85 listed; of the other 60, 57 have no Black Sea activity in GFW in the 180 days before listing, 1 was not found in GFW, 2 are not of an allowed vessel type or have no valid IMO), 8 were above the alert threshold (score 90) on the day before listing and had been above it continuously for a median of 24.5 weeks; at the same threshold 16 of the 119 comparison vessels were also flagged."
+  },
+  "world_only": {
+   "features_used": [
+    "gaps_world_per30",
+    "gap_hours_world_per30",
+    "loitering_world_per30",
+    "loitering_hours_world_per30",
+    "port_visits_ru_world_per30"
+   ],
+   "test": {
+    "n": 144,
+    "n_positive": 25,
+    "pr_auc": 0.2054904840897636,
+    "prevalence": 0.1736111111111111,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.1,
+      "recall": 0.04,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.2,
+      "recall": 0.2,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.18,
+      "recall": 0.36,
+      "k_exceeds_n": false
+     }
+    },
+    "pr_auc_ci95": {
+     "low": 0.12559458671931856,
+     "high": 0.36019616374699553,
+     "n_boot_used": 1000,
+     "level": 0.95
+    }
+   },
+   "train_reference": {
+    "n": 1160,
+    "n_positive": 200,
+    "pr_auc": 0.37040398343644054,
+    "prevalence": 0.1724137931034483,
+    "at_k_basis": "expected value under random order within tied scores (exact)",
+    "at_k": {
+     "10": {
+      "precision": 0.4,
+      "recall": 0.02,
+      "k_exceeds_n": false
+     },
+     "25": {
+      "precision": 0.48,
+      "recall": 0.06,
+      "k_exceeds_n": false
+     },
+     "50": {
+      "precision": 0.46,
+      "recall": 0.115,
+      "k_exceeds_n": false
+     },
+     "200": {
+      "precision": 0.42,
+      "recall": 0.42,
+      "k_exceeds_n": false
+     }
+    }
+   },
+   "coefficients": {
+    "gaps_world_per30": -0.48572321632578597,
+    "gap_hours_world_per30": 0.18876824705205755,
+    "loitering_world_per30": 0.13942370066090728,
+    "loitering_hours_world_per30": 0.7077335210318186,
+    "port_visits_ru_world_per30": 0.6085454603853528
+   },
+   "train_controls_share_at_or_above": {
+    "80": 0.2,
+    "90": 0.1,
+    "95": 0.05
+   },
+   "per_cohort_test": {
+    "20th": {
+     "model": {
+      "n": 77,
+      "n_positive": 13,
+      "pr_auc": 0.2958900557531389,
+      "prevalence": 0.16883116883116883,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.1,
+        "recall": 0.07692307692307693,
+        "k_exceeds_n": false
+       },
+       "13": {
+        "precision": 0.23076923076923078,
+        "recall": 0.23076923076923078,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.24,
+        "recall": 0.46153846153846156,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.2,
+        "recall": 0.7692307692307693,
+        "k_exceeds_n": false
+       }
+      },
+      "pr_auc_ci95": {
+       "low": 0.1317479225751247,
+       "high": 0.5255872988973234,
+       "n_boot_used": 1000,
+       "level": 0.95
+      }
+     },
+     "baseline": {
+      "n": 77,
+      "n_positive": 13,
+      "pr_auc": 0.16883116883116883,
+      "prevalence": 0.16883116883116883,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.16883116883116883,
+        "recall": 0.12987012987012986,
+        "k_exceeds_n": false
+       },
+       "13": {
+        "precision": 0.16883116883116883,
+        "recall": 0.16883116883116883,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.16883116883116883,
+        "recall": 0.3246753246753247,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.16883116883116883,
+        "recall": 0.6493506493506493,
+        "k_exceeds_n": false
+       }
+      }
+     }
+    },
+    "21st": {
+     "model": {
+      "n": 67,
+      "n_positive": 12,
+      "pr_auc": 0.1668451007120958,
+      "prevalence": 0.1791044776119403,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "k_exceeds_n": false
+       },
+       "12": {
+        "precision": 0.08333333333333333,
+        "recall": 0.08333333333333333,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.12,
+        "recall": 0.25,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.2,
+        "recall": 0.8333333333333334,
+        "k_exceeds_n": false
+       }
+      },
+      "pr_auc_ci95": {
+       "low": 0.09408207753168064,
+       "high": 0.30054312103675135,
+       "n_boot_used": 1000,
+       "level": 0.95
+      }
+     },
+     "baseline": {
+      "n": 67,
+      "n_positive": 12,
+      "pr_auc": 0.1791044776119403,
+      "prevalence": 0.1791044776119403,
+      "at_k_basis": "expected value under random order within tied scores (exact)",
+      "at_k": {
+       "10": {
+        "precision": 0.1476923076923077,
+        "recall": 0.12307692307692308,
+        "k_exceeds_n": false
+       },
+       "12": {
+        "precision": 0.15384615384615385,
+        "recall": 0.15384615384615385,
+        "k_exceeds_n": false
+       },
+       "25": {
+        "precision": 0.16984615384615384,
+        "recall": 0.35384615384615387,
+        "k_exceeds_n": false
+       },
+       "50": {
+        "precision": 0.17723076923076925,
+        "recall": 0.7384615384615385,
+        "k_exceeds_n": false
+       }
+      }
+     }
+    }
+   },
+   "features_dropped_zero_variance": [],
+   "early_warning": {
+    "by_threshold": {
+     "80": {
+      "threshold_score": 80.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 6,
+       "n_ever_above": 11,
+       "sustained_weeks": {
+        "median": 12.0,
+        "q1": 6.0,
+        "q3": 17.25,
+        "n": 6,
+        "n_censored_at_max_offset": 1
+       },
+       "sustained_brackets": {
+        "[1, 2)": 1,
+        "[5, 6)": 1,
+        "[9, 10)": 1,
+        "[15, 16)": 1,
+        "[18, 19)": 1,
+        ">= 26": 1
+       },
+       "first_above_weeks": {
+        "median": 19.0,
+        "q1": 11.0,
+        "q3": 26.0,
+        "n": 11,
+        "n_censored_at_max_offset": 4
+       },
+       "first_above_brackets": {
+        "[1, 2)": 1,
+        "[5, 6)": 1,
+        "[9, 10)": 1,
+        "[13, 14)": 1,
+        "[18, 19)": 1,
+        "[19, 20)": 1,
+        "[23, 24)": 1,
+        ">= 26": 4
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 28,
+       "n_ever_above": 45,
+       "sustained_weeks": {
+        "median": 12.0,
+        "q1": 5.75,
+        "q3": 20.0,
+        "n": 28,
+        "n_censored_at_max_offset": 5
+       },
+       "sustained_brackets": {
+        "[0, 1)": 2,
+        "[2, 3)": 1,
+        "[4, 5)": 1,
+        "[5, 6)": 3,
+        "[6, 7)": 4,
+        "[7, 8)": 1,
+        "[8, 9)": 1,
+        "[10, 11)": 1,
+        "[14, 15)": 1,
+        "[16, 17)": 1,
+        "[17, 18)": 2,
+        "[18, 19)": 1,
+        "[19, 20)": 1,
+        "[20, 21)": 2,
+        "[21, 22)": 1,
+        ">= 26": 5
+       },
+       "first_above_weeks": {
+        "median": 18.0,
+        "q1": 10.0,
+        "q3": 26.0,
+        "n": 45,
+        "n_censored_at_max_offset": 17
+       },
+       "first_above_brackets": {
+        "[0, 1)": 1,
+        "[4, 5)": 1,
+        "[5, 6)": 3,
+        "[6, 7)": 4,
+        "[8, 9)": 1,
+        "[10, 11)": 2,
+        "[12, 13)": 2,
+        "[14, 15)": 2,
+        "[15, 16)": 1,
+        "[16, 17)": 2,
+        "[17, 18)": 2,
+        "[18, 19)": 2,
+        "[20, 21)": 1,
+        "[21, 22)": 1,
+        "[22, 23)": 1,
+        "[24, 25)": 1,
+        "[25, 26)": 1,
+        ">= 26": 17
+       }
+      }
+     },
+     "90": {
+      "threshold_score": 90.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 3,
+       "n_ever_above": 6,
+       "sustained_weeks": {
+        "median": 5.0,
+        "q1": 4.5,
+        "q3": 5.5,
+        "n": 3,
+        "n_censored_at_max_offset": 0
+       },
+       "sustained_brackets": {
+        "[4, 5)": 1,
+        "[5, 6)": 1,
+        "[6, 7)": 1
+       },
+       "first_above_weeks": {
+        "median": 18.0,
+        "q1": 7.0,
+        "q3": 23.0,
+        "n": 6,
+        "n_censored_at_max_offset": 1
+       },
+       "first_above_brackets": {
+        "[4, 5)": 1,
+        "[5, 6)": 1,
+        "[13, 14)": 1,
+        "[23, 24)": 2,
+        ">= 26": 1
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 13,
+       "n_ever_above": 30,
+       "sustained_weeks": {
+        "median": 8.0,
+        "q1": 6.0,
+        "q3": 16.0,
+        "n": 13,
+        "n_censored_at_max_offset": 2
+       },
+       "sustained_brackets": {
+        "[3, 4)": 1,
+        "[4, 5)": 2,
+        "[6, 7)": 2,
+        "[7, 8)": 1,
+        "[8, 9)": 3,
+        "[16, 17)": 1,
+        "[18, 19)": 1,
+        ">= 26": 2
+       },
+       "first_above_weeks": {
+        "median": 18.0,
+        "q1": 8.0,
+        "q3": 26.0,
+        "n": 30,
+        "n_censored_at_max_offset": 9
+       },
+       "first_above_brackets": {
+        "[3, 4)": 1,
+        "[4, 5)": 2,
+        "[5, 6)": 1,
+        "[6, 7)": 2,
+        "[7, 8)": 1,
+        "[8, 9)": 2,
+        "[9, 10)": 1,
+        "[11, 12)": 1,
+        "[16, 17)": 2,
+        "[18, 19)": 3,
+        "[19, 20)": 1,
+        "[21, 22)": 1,
+        "[25, 26)": 3,
+        ">= 26": 9
+       }
+      }
+     },
+     "95": {
+      "threshold_score": 95.0,
+      "positives": {
+       "n": 25,
+       "n_above_at_cutoff": 1,
+       "n_ever_above": 2,
+       "sustained_weeks": {
+        "median": 3.0,
+        "q1": 3.0,
+        "q3": 3.0,
+        "n": 1,
+        "n_censored_at_max_offset": 0
+       },
+       "sustained_brackets": {
+        "[3, 4)": 1
+       },
+       "first_above_weeks": {
+        "median": 4.5,
+        "q1": 3.75,
+        "q3": 5.25,
+        "n": 2,
+        "n_censored_at_max_offset": 0
+       },
+       "first_above_brackets": {
+        "[3, 4)": 1,
+        "[6, 7)": 1
+       }
+      },
+      "controls": {
+       "n": 119,
+       "n_above_at_cutoff": 4,
+       "n_ever_above": 11,
+       "sustained_weeks": {
+        "median": 8.5,
+        "q1": 3.75,
+        "q3": 14.5,
+        "n": 4,
+        "n_censored_at_max_offset": 0
+       },
+       "sustained_brackets": {
+        "[3, 4)": 1,
+        "[4, 5)": 1,
+        "[13, 14)": 1,
+        "[19, 20)": 1
+       },
+       "first_above_weeks": {
+        "median": 18.0,
+        "q1": 5.0,
+        "q3": 26.0,
+        "n": 11,
+        "n_censored_at_max_offset": 4
+       },
+       "first_above_brackets": {
+        "[3, 4)": 1,
+        "[4, 5)": 2,
+        "[6, 7)": 1,
+        "[13, 14)": 1,
+        "[18, 19)": 1,
+        "[20, 21)": 1,
+        ">= 26": 4
+       }
+      }
+     }
+    },
+    "offsets_weeks": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15,
+     16,
+     17,
+     18,
+     19,
+     20,
+     21,
+     22,
+     23,
+     24,
+     25,
+     26
+    ]
+   },
+   "summary_sentence": "Of the 25 vessels sanctioned in 2026 that we could score (out of 85 listed; of the other 60, 57 have no Black Sea activity in GFW in the 180 days before listing, 1 was not found in GFW, 2 are not of an allowed vessel type or have no valid IMO), 3 were above the alert threshold (score 90) on the day before listing and had been above it continuously for a median of 5 weeks; at the same threshold 13 of the 119 comparison vessels were also flagged."
+  }
+ },
+ "single_feature_auc": {
+  "train": {
+   "share_port_visits_ru": 0.6625286458333333,
+   "gaps_world_per30": 0.5080520833333333,
+   "gap_hours_world_per30": 0.5079791666666666,
+   "loitering_world_per30": 0.6845442708333334,
+   "loitering_hours_world_per30": 0.686796875,
+   "port_visits_ru_world_per30": 0.6745390625000001,
+   "n_identities": 0.7186536458333334,
+   "n_flags": 0.7317239583333333,
+   "n_names": 0.7106848958333333
+  },
+  "test": {
+   "share_port_visits_ru": 0.6309243697478992,
+   "gaps_world_per30": 0.5084033613445378,
+   "gap_hours_world_per30": 0.5084033613445378,
+   "loitering_world_per30": 0.5156302521008402,
+   "loitering_hours_world_per30": 0.5305882352941176,
+   "port_visits_ru_world_per30": 0.6794957983193277,
+   "n_identities": 0.6378151260504201,
+   "n_flags": 0.613781512605042,
+   "n_names": 0.6899159663865547
+  }
+ },
+ "leak_warnings": [],
+ "leak_check_active": {
+  "max_test_pr_auc": 0.95,
+  "max_single_feature_auc": 0.98
+ },
+ "sensitivity": [
+  {
+   "only_types": [
+    "OTHER_NON_FISHING"
+   ],
+   "out_dir": "sens_onf",
+   "n_train": 452,
+   "n_train_positive": 177,
+   "n_test": 56,
+   "n_test_positive": 19,
+   "prevalence": 0.3392857142857143,
+   "pr_auc": 0.7471120220614926,
+   "pr_auc_ci95": {
+    "low": 0.5573691485345861,
+    "high": 0.8909490055799542,
+    "n_boot_used": 1000,
+    "level": 0.95
+   },
+   "baseline_pr_auc": 0.3392857142857143,
+   "threshold_score": 90.0,
+   "positives_above_at_cutoff": 9,
+   "controls_above_at_cutoff": 1,
+   "n_test_controls": 37,
+   "permutation_p": 0.004975124378109453,
+   "n_perm": 200,
+   "features_used": [
+    "share_port_visits_ru",
+    "gaps_world_per30",
+    "gap_hours_world_per30",
+    "loitering_world_per30",
+    "loitering_hours_world_per30",
+    "port_visits_ru_world_per30",
+    "n_identities",
+    "n_flags",
+    "n_names"
+   ],
+   "type_crosstab": {
+    "train": {
+     "positive": {
+      "OTHER_NON_FISHING": 177
+     },
+     "control": {
+      "OTHER_NON_FISHING": 275
+     }
+    },
+    "test": {
+     "positive": {
+      "OTHER_NON_FISHING": 19
+     },
+     "control": {
+      "OTHER_NON_FISHING": 37
+     }
+    }
+   }
+  }
+ ],
+ "insufficient_data_count": 0
+}

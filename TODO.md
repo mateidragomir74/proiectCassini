@@ -81,6 +81,23 @@ De ce, riscuri și surse: [research/09-idei-din-todo.md](research/09-idei-din-to
 - [ ] Badge vizibil pe date: `REAL DATA` / `SIMULATED AIS` / `INJECTED`
 - [ ] Scenariu demo pentru IMO 9412830 (simulat, etichetat ca atare)
 
+### AI: scor învățat din lista de sancțiuni UE
+Modul experimental `shadowaudit/risk/`, explicat în [research/10-scor-ai.md](research/10-scor-ai.md). Nu înlocuiește ponderile din `events.py`. Notă: secțiunea poate trebui unită cu versiunea unui coleg (același titlu, nepublicată).
+
+- [x] Lista UE din Jurnalul Oficial (`risk/sanctions.py`, `data/sanctions/eu_vessels.csv`)
+- [x] Client GFW cu cache (`risk/gfw.py`)
+- [x] Grup de comparație (`risk/dataset.py`)
+- [x] Caracteristici fără date din viitor, cu test (`risk/features.py`)
+- [x] Model + referință (`risk/model.py`)
+- [x] Evaluare de avertisment timpuriu (`risk/evaluate.py`)
+- [x] Explicație și „date insuficiente” (`model.explain`, `score.py`)
+- [x] CLI `train` și `score` (`risk/train.py`, `risk/score.py`)
+- [x] `research/10-scor-ai.md`
+- [ ] Discuția cu mentorul despre parametrii provizorii (tabelul din secțiunea 11 a `10-scor-ai.md`)
+- [ ] Caracteristici radar, când există treceri procesate cu AIS real (acum `radar_passes = 0`)
+- [ ] Integrarea în site/raport: nefăcută, nehotărâtă
+- [ ] Grup de comparație mai mare (și alte regiuni)
+
 ### 💬 IDEE NOUĂ: de discutat în echipă ÎNAINTE de implementare (doar dacă mai avem timp)
 
 Propusă de Matei pe 2026-11-28. **Nu se implementează nimic până nu decide echipa.** Ce o susține și ce

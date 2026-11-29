@@ -43,14 +43,29 @@ Lucruri pe care nu le-am putut verifica din cod sau din surse publice. Fiecare a
 
 ## AI: scor învățat din sancțiunile UE (ales pe 2026-11-28, [09](09-idei-din-todo.md))
 
-23. **AIS istoric:** API-ul Global Fishing Watch dă evenimente istorice (goluri, staționări, porturi, întâlniri), gratuit, dar **doar pentru uz necomercial** ([09](09-idei-din-todo.md)). Rămân de hotărât:
+23. *Parțial rezolvat pe 2026-11-28: cont și token GFW făcute, tancurile apar ca `OTHER_NON_FISHING`, întâlnirile nu prind transferuri tanc–tanc; vezi [10-scor-ai](10-scor-ai.md) secțiunea 3 și întrebările 34 și 36.* **AIS istoric:** API-ul Global Fishing Watch dă evenimente istorice (goluri, staționări, porturi, întâlniri), gratuit, dar **doar pentru uz necomercial** ([09](09-idei-din-todo.md)). Rămân de hotărât:
     - Cine își face cont GFW și cu ce justificare? Formularul cere o organizație care „sprijină folosirea sustenabilă a resurselor oceanului”, iar GFW poate respinge contul.
     - Îi scriem lui GFW despre uz comercial sau prezentăm în pitch doar ca prototip de cercetare?
     - Flag-ul de gol intenționat cere ≥ 50 de mile marine de țărm, deci nu apare niciodată în zona Varna. Extindem zona de analiză spre larg?
     - Unde sunt clasificate tancurile (nu au tip separat) și dacă întâlnirile NON_FISHING-NON_FISHING prind transferurile tanc–tanc.
-24. **Cine face lista navelor sancționate cu data listării** (IMO, pachet, dată), din anexele regulamentelor UE?
+24. ✅ *Rezolvat pe 2026-11-28: `data/sanctions/eu_vessels.csv`, vezi [10-scor-ai](10-scor-ai.md) secțiunea 2.* **Cine face lista navelor sancționate cu data listării** (IMO, pachet, dată), din anexele regulamentelor UE?
 25. **Cine vorbește cu mentorul și când?** Întrebările sunt în [09](09-idei-din-todo.md), secțiunea „Întrebări pentru mentor”.
 26. **Metoda pentru etichete incomplete și dezechilibru** (positive-unlabeled, metrică): de decis cu mentorul.
+
+## Scorul de risc pe date GFW reale (2026-11-28, [10-scor-ai](10-scor-ai.md))
+
+Numerotare de la 27: 23–26 sunt rezervate întrebărilor nepublicate ale unui coleg.
+
+27. **CARGO în set sau nu?** Regula de 90 % dă doar `OTHER_NON_FISHING` (620 din 687 de nave listate, 90,2 %, la limită); rularea reală a inclus și `CARGO` (62 de nave listate). Păstrăm `CARGO`?
+28. **Câte comparații per pozitiv și potrivire pe `geartype`:** acum 5 per pozitiv (implicit în cod 3). GFW dă și `geartype` (de exemplu `TANKER`) sub `OTHER_NON_FISHING`. Mărim numărul și potrivim comparațiile și pe `geartype`?
+29. **Părtinirea eșantionării comparațiilor:** comparațiile sunt găsite prin prezență în 4 perioade de 7 zile, deci sunt vizitatori frecvenți ai Mării Negre prin construcție. Le eșantionăm după orele de prezență în loc de apariția în 4 perioade?
+30. **Data limită:** acum este data publicării în Jurnalul Oficial, 00:00 UTC. Folosim o dată publică mai timpurie (de exemplu o listare anterioară OFAC sau UK)? Nu am verificat dacă navele erau deja listate acolo.
+31. **Fereastra și pragul:** fereastra de 180 de zile și pragul de alertă 90 sunt alese de noi. Ce valori cerem mentorului să valideze?
+32. **Restricția la Marea Neagră:** din 690 de nave listate, doar 225 au un eveniment în dreptunghi în fereastră (în test, 25 din 85). Merită restricția sau extindem regiunea?
+33. **Ocean Jupiter:** IMO 7381556 a fost înlocuit cu 9308170 de 2025/1494, fără explicație. Cărei nave i-a aparținut 7381556?
+34. **Licența GFW:** datele sunt CC BY-NC 4.0, doar uz necomercial. Un produs comercial are nevoie de altă sursă de istoric AIS. Care?
+35. **Token-ul GFW pe server:** nu este setat pe serverul site-ului (nefăcut). Îl punem și acolo sau scorul rămâne doar pe calculatorul local?
+36. **⚠️ Termenii API GFW: model antrenat = „produs derivat”? (posibil blocaj)** Secțiunea 2.E din [Terms of Use](https://globalfishingwatch.org/our-apis/documentation/docs/license-rate-limits) interzice, în aceeași propoziție cu reverse-engineering-ul, „create any derivative products from the API”. Noi stocăm coeficienții unui model antrenat pe răspunsuri API și publicăm cifre agregate. Contextul pare codul API-ului, dar nu am interpretat noi clauza. Tot acolo, 1.C cere ca aplicația să nu fie destinată „primarily or materially” avantajului comercial; hackathonul are premii și pitch de afacere. Întrebăm mentorul sau scriem la GFW (prin contactul de pe pagina API; adresă neverificată de noi) înainte de pitch? ([10-scor-ai](10-scor-ai.md) §3)
 
 ## De citit (n-am putut)
 
