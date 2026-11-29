@@ -1,10 +1,13 @@
 // Story steps from an alert, and the playback clock. No three.js, no browser APIs.
 import { reachKm } from "./data.js";
 
-const ORDER = ["ais_gap", "loitering", "position_jump", "ais_no_radar_return", "ais_position_contradicted",
-  "sar_gap_confirmation", "sar_dark_target", "near_infrastructure", "correlated_vessel"];
+const ORDER = ["ais_gap", "loitering", "position_jump", "ais_no_radar_return", "sar_gap_confirmation",
+  "ais_position_contradicted", "sar_dark_target", "near_infrastructure", "correlated_vessel"];
+const ll = (p) => (p && p.lon != null && p.lat != null ? [p.lon, p.lat] : null);
 
-export function buildStory(pass, layers, alert) {
+// infra (optional 4th argument, default layers.infra): the infrastructure geojson that places the platform
+// of a near_infrastructure step. Without it that step has platform null.
+export function buildStory(pass, layers, alert, infra = layers.infra) {
   const link = (layers.links || []).find((l) => l.mmsi === alert.mmsi);
   const acq = String(pass.acquired || "");
   const steps = [{
@@ -36,18 +39,24 @@ export function buildStory(pass, layers, alert) {
       step.focus = here;
       step.data = { targetId, lengthM: (layers.targets || []).find((t) => t.id === targetId)?.length_m ?? null };
     } else if (f.type === "ais_no_radar_return") {
-      const ais = alert.source === "pb" ? null : (layers.ais || []).find((a) => a.mmsi === alert.mmsi && a.status === "no_return");
-      const claimed = ais ? [ais.lon, ais.lat] : here;
-      step.focus = claimed; step.data = { claimed };
+      const ais = (layers.ais || []).find((x) => x.mmsi === alert.mmsi && x.status === "no_return");
+      const claim = ais ? [ais.lon, ais.lat] : ll(alert.pb && alert.pb.ais_position) || here;
+      step.focus = claim; step.data = { claim, searchKm: 2 };
     } else if (f.type === "ais_position_contradicted") {
-      const pb = alert.pb;
-      const claimed = pb?.ais_position ? [pb.ais_position.lon, pb.ais_position.lat] : null;
-      const real = pb?.radar_position ? [pb.radar_position.lon, pb.radar_position.lat] : null;
-      if (claimed && real) step.frame = [claimed, real];
-      step.data = { claimed, real, targetId: pb?.sar_evidence?.contradicted_by?.target ?? null,
-        distanceKm: pb?.sar_evidence?.contradicted_by?.distance_km ?? null, pb };
+      const pb = alert.pb || {};
+      const claim = ll(pb.ais_position) || here, target = ll(pb.radar_position);
+      if (target) step.frame = [claim, target]; else step.focus = claim;
+      step.data = { claim, targetId: pb.sar_evidence?.contradicted_by?.target ?? null,
+        distanceKm: pb.sar_evidence?.contradicted_by?.distance_km ?? null,
+        track: (pb.ais_track || []).map((p) => [p.lon, p.lat]) };
     } else if (f.type === "near_infrastructure") {
-      step.focus = here; step.data = { claimed: here };
+      const claim = ll(alert.pb && alert.pb.ais_position) || here;
+      const m = String(f.why || "").match(/platform\s+(.+?)\s*$/);
+      const feat = ((infra && infra.features) || []).find((x) => x.geometry?.type === "Point" &&
+        (m ? x.properties?.name === m[1] : x.properties?.kind === "platform"));
+      const platform = feat ? feat.geometry.coordinates.slice(0, 2) : null;
+      if (platform) step.frame = [claim, platform]; else step.focus = claim;
+      step.data = { claim, platform };
     } else if (f.type === "loitering") {
       step.focus = here;
     } else if (f.type === "position_jump") {
@@ -58,8 +67,9 @@ export function buildStory(pass, layers, alert) {
       const why = String(f.why || "");
       const o = (layers.alerts || []).find((a) => a !== alert && a.id !== alert.id && a.name && why.includes(a.name));
       const other = o ? [o.lon, o.lat] : null;
-      if (other) step.frame = [here, other]; else step.focus = here;
-      step.data = { other };
+      step.focus = here;
+      if (other) step.frame = [here, other];
+      step.data = { otherName: o ? o.name : null, other };
     }
     steps.push(step);
   }
