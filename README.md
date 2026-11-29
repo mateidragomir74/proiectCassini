@@ -66,7 +66,7 @@ python -m shadowaudit.audit --imo <IMO> --html report.html
 
 # whole demo, then the web page
 python -m shadowaudit.build_demo
-python -m http.server 8000 --directory public       # http://localhost:8000/
+python -m http.server 8000 --directory public       # http://localhost:8000/ (landing), /app.html (map)
 ```
 
 Results go to `runs/<area>/<scene>/` (`targets.geojson`, `xref.json`, images), downloads to `cache/`,

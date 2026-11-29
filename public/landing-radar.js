@@ -141,8 +141,9 @@ async function init() {
 
   // ---------- HTML labels projected onto the 3D scene ----------
   const tags = screen.querySelectorAll(".tag");
-  const tagAnchors = [[tags[0], beacon.position, 0, -12], [tags[1], AIS_OFF, 12, 10]];
-  if (tags[0]) tags[0].style.transform = "translate(-50%, -100%)";   // above the beacon, clear of T002–T004
+  const tagAnchors = [[tags[0], beacon.position, 0, -12, "translate(-50%, -100%)"], [tags[1], AIS_OFF, 12, 10, "translateY(-50%)"]];
+  for (const [el] of tagAnchors) if (el) { el.style.left = "0"; el.style.top = "0"; }   // drop the static % fallback; position comes from transform
+  // labels use transform (sub-pixel) not left/top (whole px); tags[0] sits above the beacon, clear of T002-T004
   const tip = document.createElement("div");
   tip.className = "radar-tip";
   tip.hidden = true;
@@ -278,11 +279,10 @@ async function init() {
     renderer.render(scene, camera);
 
     const b = { w: canvas.clientWidth, h: canvas.clientHeight, x: canvas.offsetLeft, y: canvas.offsetTop };
-    for (const [el, anchor, ox, oy] of tagAnchors) {
+    for (const [el, anchor, ox, oy, base] of tagAnchors) {
       if (!el) continue;
       v.copy(anchor).applyMatrix4(world.matrixWorld).project(camera);
-      el.style.left = `${b.x + (v.x * 0.5 + 0.5) * b.w + ox}px`;
-      el.style.top = `${b.y + (-v.y * 0.5 + 0.5) * b.h + oy}px`;
+      el.style.transform = `translate3d(${b.x + (v.x * 0.5 + 0.5) * b.w + ox}px, ${b.y + (-v.y * 0.5 + 0.5) * b.h + oy}px, 0) ${base}`;
     }
 
     dirty = false;

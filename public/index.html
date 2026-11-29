@@ -3,44 +3,534 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ShadowAudit · maritime look-back from radar and AIS</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=20261128c">
+<title>ShadowAudit · Radar-checked vessel history</title>
+<meta name="description" content="ShadowAudit checks what a ship says on AIS against what Copernicus Sentinel-1 radar actually saw. Know before you finance, insure or berth it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --abyss:#03121a;      /* page */
+  --deep:#062330;       /* panels */
+  --deep-2:#0a3140;     /* raised */
+  --line:#15495a;
+  --ocean:#1b8fc4;      /* blue */
+  --ocean-soft:#7cc6e8;
+  --sea:#2fc79f;        /* green */
+  --sea-soft:#9be8d2;
+  --sun:#f5c842;        /* highlight */
+  --text:#e8f3f6;
+  --muted:#a2c0ca;
+  --radius:8px;
+  --shadow:0 1px 1px rgba(0,0,0,.25),0 18px 40px -18px rgba(0,0,0,.65),0 0 0 1px rgba(124,198,232,.08);
+  --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--abyss);color:var(--text);
+  font:400 16px/1.6 "Plus Jakarta Sans",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit}
+img{display:block;max-width:100%}
+.skip{position:absolute;left:-999px;top:0;background:var(--sun);color:#000;padding:.6rem 1rem;z-index:10}
+.skip:focus{left:1rem}
+:focus-visible{outline:3px solid var(--sun);outline-offset:3px;border-radius:6px}
+.mono{font-family:var(--mono)}
+.hl{color:var(--sun)}
+.eyebrow{font:600 .75rem/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--sea)}
+
+/* ---------- nav ---------- */
+.nav{
+  height:3.5rem;display:flex;align-items:center;gap:1.5rem;
+  padding:0 clamp(1rem,3vw,2.5rem);border-bottom:1px solid var(--line);
+  background:rgba(3,18,26,.9);position:sticky;top:0;z-index:5;backdrop-filter:blur(8px);
+}
+.logo{font-weight:800;letter-spacing:-.01em;text-decoration:none;display:flex;align-items:center;gap:.55rem}
+.logo svg{flex:none}
+.nav ul{display:flex;gap:1.4rem;list-style:none;margin:0 0 0 auto;padding:0}
+.nav ul a{text-decoration:none;color:var(--muted);font-size:.9rem;font-weight:500;transition:color .2s}
+.nav ul a:hover{color:var(--text)}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;
+  padding:.7rem 1.2rem;border-radius:999px;font-weight:700;font-size:.95rem;text-decoration:none;
+  transition:transform .2s ease,background-color .2s ease,border-color .2s ease;cursor:pointer;
+}
+.btn:hover{transform:translateY(-1px)}
+.btn-sun{background:var(--sun);color:#1a1400}
+.btn-sun:hover{background:#ffd95e}
+.btn-ghost{color:var(--text);background:rgba(124,198,232,.08)}
+.btn-ghost:hover{background:rgba(124,198,232,.16)}
+.btn .arr{display:inline-block;transition:transform .2s ease}
+.btn:hover .arr{transform:translateX(3px)}
+.nav .btn{min-height:38px;padding:.45rem 1rem;font-size:.85rem}
+
+/* ---------- cinema ---------- */
+.cinema{
+  display:grid;gap:clamp(1rem,1.8vw,1.75rem);
+  grid-template-columns:minmax(250px,1fr) minmax(0,3.2fr) minmax(260px,1fr);
+  align-items:center;
+  min-height:calc(100svh - 3.5rem);
+  padding:clamp(1rem,2vw,1.75rem) clamp(1rem,2.5vw,2.25rem);
+  position:relative;overflow:clip;isolation:isolate;
+}
+.cinema::before{ /* slanted gradient band, Stripe-style */
+  content:"";position:absolute;z-index:-1;inset:0 0 auto 0;height:78%;
+  background:
+    radial-gradient(40% 60% at 15% 20%,rgba(47,199,159,.55),transparent 70%),
+    radial-gradient(45% 70% at 55% 0%,rgba(27,143,196,.6),transparent 70%),
+    radial-gradient(30% 50% at 92% 30%,rgba(245,200,66,.28),transparent 70%),
+    linear-gradient(120deg,#0b4f6c,#062330 70%);
+  clip-path:polygon(0 0,100% 0,100% 42%,0 100%);opacity:.55;
+}
+.hook,.readout{position:relative;z-index:2}
+.hook h1{
+  font-size:clamp(1.9rem,2.5vw,2.9rem);line-height:1.06;letter-spacing:-.03em;font-weight:800;margin:.9rem 0 1rem;
+  text-wrap:balance;
+}
+.hook h1 em{font-style:normal;color:var(--sun)}
+.hook p{color:var(--muted);margin:0 0 1.5rem;max-width:34ch}
+.hook .ctas{display:flex;flex-wrap:wrap;gap:.7rem}
+.hook .fine{font-size:.8rem;color:var(--muted);margin-top:1.25rem;max-width:36ch}
+
+.screen{
+  position:relative;margin:0;
+  width:min(100%,calc((100svh - 10rem) * 1.3016));
+  aspect-ratio:1800/1383;justify-self:center;
+  border-radius:var(--radius);overflow:hidden;
+  box-shadow:var(--shadow);
+}
+.screen.gl{overflow:visible;border-radius:0;box-shadow:none}
+.screen img{width:100%;height:100%;object-fit:cover;filter:saturate(.6) contrast(1.05)}
+.screen::after{ /* sea tint */
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(6,35,48,.15),rgba(6,35,48,.35));mix-blend-mode:multiply;
+}
+.screen svg.trail{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.mk{
+  position:absolute;z-index:2;width:14px;height:14px;transform:translate(-50%,-50%);
+  border:2px solid var(--sea);border-radius:50%;background:rgba(47,199,159,.18);
+}
+.mk.fixed{border-color:var(--ocean-soft);border-radius:3px;background:rgba(124,198,232,.15)}
+.mk.sus{width:30px;height:30px;border:2.5px solid var(--sun);background:rgba(245,200,66,.18)}
+.mk.sus::before{
+  content:"";position:absolute;inset:-9px;border-radius:50%;border:1.5px solid var(--sun);opacity:.7;
+  animation:ping 2.4s ease-out infinite;
+}
+.mk.ais-off{width:10px;height:10px;border:2px dashed var(--sun);background:none}
+@keyframes ping{from{transform:scale(.6);opacity:.9}to{transform:scale(1.6);opacity:0}}
+.tag{
+  position:absolute;z-index:3;font:600 .72rem/1.3 var(--mono);padding:.35rem .55rem;border-radius:6px;
+  background:rgba(3,18,26,.88);border:1px solid var(--sun);color:var(--sun);white-space:nowrap;
+}
+.tag small{display:block;color:var(--text);font-weight:400}
+.hud{
+  position:absolute;z-index:3;left:.8rem;right:.8rem;bottom:.8rem;
+  display:flex;flex-wrap:wrap;gap:.4rem 1rem;align-items:center;
+  font:500 .72rem/1.4 var(--mono);color:var(--text);
+  background:rgba(3,18,26,.6);border-radius:6px;padding:.45rem .7rem;backdrop-filter:blur(6px);
+}
+.hud i{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid var(--sea);vertical-align:-1px;margin-right:.3rem}
+.hud i.y{border-color:var(--sun)}
+.hud i.b{border-color:var(--ocean-soft);border-radius:2px}
+.hud .badge{margin-left:auto;color:#1a1400;background:var(--sun);border-radius:4px;padding:.1rem .45rem;font-weight:700}
+.hud-top{
+  position:absolute;z-index:3;top:.8rem;left:.8rem;font:500 .72rem/1.4 var(--mono);
+  background:rgba(3,18,26,.6);border-radius:6px;padding:.35rem .6rem;color:var(--muted);backdrop-filter:blur(6px)
+}
+.hud-top b{color:var(--text);font-weight:600}
+
+.readout{display:flex;flex-direction:column;gap:.9rem}
+.card{background:rgba(6,35,48,.92);border-radius:var(--radius);padding:1.05rem 1.15rem;box-shadow:var(--shadow);backdrop-filter:blur(8px)}
+.card h2{font:600 .72rem/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 .75rem}
+.alert{background:linear-gradient(180deg,rgba(245,200,66,.10),rgba(6,35,48,.92) 60%);box-shadow:var(--shadow),inset 0 2px 0 var(--sun)}
+.alert .name{font-weight:700;font-size:1.05rem}
+.score{display:flex;align-items:baseline;gap:.5rem;margin:.4rem 0 .6rem}
+.score b{font:600 2.2rem/1 var(--mono);color:var(--sun)}
+.score span{font:600 .75rem/1 var(--mono);color:#1a1400;background:var(--sun);padding:.2rem .45rem;border-radius:4px}
+.why{list-style:none;margin:0;padding:0;font-size:.85rem;color:var(--muted)}
+.why li{padding:.35rem 0;border-top:1px solid var(--line)}
+.why li b{color:var(--sea-soft);font-family:var(--mono);font-weight:600}
+.synth{font-size:.72rem;color:var(--muted);margin:.6rem 0 0}
+.count{font:600 1.75rem/1.1 var(--mono);color:var(--sea);font-variant-numeric:tabular-nums}
+.count-sub{font-size:.82rem;color:var(--muted);margin:.35rem 0 0}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.stats div{font-size:.78rem;color:var(--muted)}
+.stats b{display:block;font:600 1.15rem/1.2 var(--mono);color:var(--text);white-space:nowrap}
+
+/* ---------- below the screen ---------- */
+.wrap{max-width:1180px;margin:0 auto;padding:0 clamp(1rem,3vw,2rem)}
+section.block{padding:clamp(3.5rem,7vw,6rem) 0}
+.block h2{font-size:clamp(1.6rem,2.6vw,2.4rem);line-height:1.15;letter-spacing:-.02em;margin:.7rem 0 1rem;max-width:22ch;text-wrap:balance}
+.lead{color:var(--muted);max-width:62ch;margin:0 0 2rem}
+.src{font-size:.78rem;color:var(--muted)}
+.src a{color:var(--ocean-soft)}
+
+.proof{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:rgba(124,198,232,.1);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow)}
+.proof div{background:var(--deep);padding:1.3rem 1.2rem}
+.proof b{display:block;font:600 clamp(1.6rem,2.6vw,2.2rem)/1.1 var(--mono);color:var(--sun);margin-bottom:.4rem}
+.proof p{margin:0 0 .6rem;font-size:.9rem}
+
+.story{display:grid;grid-template-columns:1.2fr 1fr;gap:clamp(1.5rem,4vw,3.5rem);align-items:start}
+.story blockquote{
+  margin:0;padding:1.4rem 1.5rem;border-left:3px solid var(--sun);background:var(--deep);border-radius:0 var(--radius) var(--radius) 0;
+  font-size:1.1rem;line-height:1.5
+}
+.story blockquote footer{font-size:.8rem;color:var(--muted);margin-top:.8rem}
+.steps{counter-reset:s;list-style:none;margin:0;padding:0;display:grid;gap:.8rem}
+.steps li{counter-increment:s;display:grid;grid-template-columns:2.2rem 1fr;gap:.8rem;padding:1rem;background:var(--deep);border-radius:var(--radius);box-shadow:var(--shadow)}
+.steps li::before{content:counter(s,decimal-leading-zero);font:600 .9rem/2.2rem var(--mono);color:var(--sea);text-align:center;border:1px solid var(--line);border-radius:8px;height:2.2rem}
+.steps strong{display:block}
+.steps span{color:var(--muted);font-size:.9rem}
+
+.urgency{display:grid;grid-template-columns:1fr 1fr;gap:clamp(1.5rem,4vw,3rem);align-items:center}
+.timeline{list-style:none;margin:0;padding:0;border-left:2px solid var(--line)}
+.timeline li{position:relative;padding:0 0 1.4rem 1.4rem}
+.timeline li::before{content:"";position:absolute;left:-7px;top:.35rem;width:12px;height:12px;border-radius:50%;background:var(--ocean);box-shadow:0 0 0 3px var(--abyss)}
+.timeline li.now::before{background:var(--sun)}
+.timeline time{font:600 .78rem/1 var(--mono);color:var(--muted)}
+.timeline b{display:block;font-size:1.15rem;margin:.25rem 0 .1rem}
+.timeline li.now b{color:var(--sun)}
+.timeline span{font-size:.88rem;color:var(--muted)}
+.big-count{background:var(--deep);border-radius:var(--radius);padding:1.6rem;box-shadow:var(--shadow)}
+.big-count .count{font-size:clamp(2rem,4vw,3rem)}
+
+.stack{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.stack article{background:var(--deep);border-radius:var(--radius);padding:1.3rem;box-shadow:var(--shadow);transition:transform .2s ease,box-shadow .2s ease}
+.stack article:hover{transform:translateY(-2px);box-shadow:var(--shadow),0 0 0 1px rgba(47,199,159,.35)}
+.stack svg{color:var(--sea);margin-bottom:.8rem}
+.stack h3{margin:0 0 .4rem;font-size:1.05rem}
+.stack p{margin:0;color:var(--muted);font-size:.92rem}
+
+.who{display:flex;flex-wrap:wrap;gap:.6rem;margin:0 0 1.5rem;padding:0;list-style:none}
+.who li{border:1px solid var(--line);border-radius:999px;padding:.45rem .9rem;font-size:.9rem;background:var(--deep)}
+.gap{background:linear-gradient(90deg,rgba(27,143,196,.14),rgba(47,199,159,.10));border-radius:var(--radius);box-shadow:var(--shadow);padding:1.3rem 1.4rem;max-width:760px}
+.gap b{color:var(--sea-soft)}
+
+
+.final{text-align:center;padding:clamp(4rem,8vw,7rem) 0;
+  background:radial-gradient(50% 80% at 50% 100%,rgba(47,199,159,.14),transparent 70%)}
+.final h2{margin-left:auto;margin-right:auto;max-width:20ch}
+.final .lead{margin-left:auto;margin-right:auto}
+.final .ctas{display:flex;justify-content:center;flex-wrap:wrap;gap:.8rem}
+
+footer.foot{border-top:1px solid var(--line);padding:2rem 0;font-size:.78rem;color:var(--muted)}
+footer.foot p{margin:.3rem 0}
+
+/* reveal: one gentle fade per block, no scroll-jacking */
+.reveal{opacity:0;transform:translateY(14px);transition:opacity .45s ease-out,transform .45s ease-out}
+.reveal.in{opacity:1;transform:none}
+
+/* ---------- responsive ---------- */
+@media (max-width:1180px){
+  .cinema{grid-template-columns:1fr 1fr;min-height:0}
+  .screen{grid-column:1/-1;grid-row:1;width:100%}
+  .proof{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:760px){
+  .nav ul{display:none}
+  .nav .btn{margin-left:auto}
+  .cinema,.story,.urgency,.stack{grid-template-columns:1fr}
+  .tag{display:none}
+  .hud{left:.5rem;right:auto;bottom:.5rem;padding:.3rem .5rem}
+  .hud span:not(.badge){display:none}
+  .hud-top{top:.5rem;left:.5rem;font-size:.66rem}
+}
+@media (max-width:480px){.proof{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .mk.sus::before{animation:none}
+  .reveal{opacity:1;transform:none;transition:none}
+  .btn{transition:none}
+}
+
+/* ---------- 3D radar (landing-radar.js) ---------- */
+.radar-gl{position:absolute;left:-14%;top:-12%;width:128%;height:124%;z-index:0;cursor:grab;touch-action:pan-y}
+.screen.gl > img,.screen.gl svg.trail,.screen.gl .mk,.screen.gl::after{display:none}
+.screen.gl .tag{pointer-events:none;left:0;top:0;transform:translateY(-50%);will-change:transform}
+.radar-tip{
+  position:absolute;z-index:4;pointer-events:none;font:500 .74rem/1.45 var(--mono);color:var(--text);
+  background:rgba(3,18,26,.92);border-left:3px solid var(--sea);border-radius:6px;box-shadow:var(--shadow);padding:.4rem .6rem;max-width:240px
+}
+.radar-tip[data-cls="suspect"]{border-left-color:var(--sun)}
+.radar-tip[data-cls="fixed"]{border-left-color:var(--ocean-soft)}
+.radar-tip span{color:var(--muted)}
+.hint{display:none;position:absolute;z-index:3;top:.8rem;right:.8rem;font:500 .7rem/1.4 var(--mono);color:var(--muted);
+  background:rgba(3,18,26,.6);border-radius:6px;padding:.35rem .6rem;backdrop-filter:blur(6px)}
+@media (pointer:fine){.screen.gl .hint{display:block}}
+</style>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">ShadowAudit<span>Sentinel-1 radar × AIS look-back</span></div>
-  <label class="pass-pick">Pass
-    <select id="pass-select" aria-label="Radar pass"></select>
-  </label>
-  <div id="mode-badge" class="badge" role="status">loading…</div>
-  <div id="pass-info" class="pass-info"></div>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <a class="logo" href="#top" aria-label="ShadowAudit home">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="10" stroke="#2fc79f" stroke-width="2"/>
+      <path d="M12 12 L19 6" stroke="#f5c842" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="12" cy="12" r="2.2" fill="#2fc79f"/>
+    </svg>
+    ShadowAudit
+  </a>
+  <ul>
+    <li><a href="#problem">The problem</a></li>
+    <li><a href="#how">How it works</a></li>
+    <li><a href="#value">What you get</a></li>
+  </ul>
+  <a class="btn btn-sun" href="app.html">Open the live map</a>
 </header>
 
-<main class="layout">
-  <aside class="panel">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="alerts" role="tab">Alerts <span id="alert-count" class="count"></span></button>
-      <button class="tab" data-tab="vessels" role="tab">Vessel lookup</button>
-    </nav>
-    <section id="tab-alerts" class="tab-body active"></section>
-    <section id="tab-vessels" class="tab-body">
-      <input id="imo-search" type="search" placeholder="Search IMO or vessel name" autocomplete="off">
-      <ul id="vessel-list" class="vessel-list"></ul>
-      <div id="vessel-detail"></div>
-    </section>
+<main id="main">
+<!-- ===== CINEMA: one big object, context left and right ===== -->
+<section class="cinema" id="top" aria-labelledby="hook-title">
+  <div class="hook">
+    <span class="eyebrow">Sentinel-1 radar × AIS</span>
+    <h1 id="hook-title">Ships can lie about where they are. <em>Radar doesn't.</em></h1>
+    <p>ShadowAudit checks what a vessel broadcast on AIS against what Copernicus radar actually saw at sea. Know before you finance, insure or berth it.</p>
+    <div class="ctas">
+      <a class="btn btn-sun" href="demo/vessels/9009995.html">See a vessel report <span class="arr" aria-hidden="true">→</span></a>
+      <a class="btn btn-ghost" href="#problem">Why it matters</a>
+    </div>
+    <p class="fine">Real Sentinel-1 radar. Day, night, through cloud. Every finding carries the scene ID and UTC time, so anyone can check it.</p>
+  </div>
+
+  <figure class="screen" aria-describedby="screen-cap">
+    <img src="demo/passes/S1C_IW_GRDH_1SDV_20261124T155932_20261124T155957_010481_014F2A/radar.jpg"
+         width="1800" height="1383" fetchpriority="high"
+         alt="Sentinel-1C radar image of the sea off Varna, 24 November 2026. Ships show as bright points on grey water.">
+    <svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="41.05" y1="73.1" x2="45.83" y2="27.75" stroke="#f5c842" stroke-width="2"
+            stroke-dasharray="6 6" vector-effect="non-scaling-stroke"/>
+    </svg>
+    <!-- marker positions computed from public/demo/passes/.../layers.json (lon/lat → % of bounds, Web Mercator) -->
+    <span class="mk" style="left:80.97%;top:12.15%"></span>
+    <span class="mk" style="left:27.54%;top:13.3%"></span>
+    <span class="mk" style="left:27.47%;top:14.73%"></span>
+    <span class="mk" style="left:59.06%;top:17.58%"></span>
+    <span class="mk" style="left:88.8%;top:28.82%"></span>
+    <span class="mk" style="left:9.1%;top:44.47%"></span>
+    <span class="mk" style="left:7.78%;top:45.03%"></span>
+    <span class="mk" style="left:10.06%;top:45.33%"></span>
+    <span class="mk" style="left:7.47%;top:45.9%"></span>
+    <span class="mk" style="left:8.44%;top:46.28%"></span>
+    <span class="mk" style="left:7.01%;top:54.53%"></span>
+    <span class="mk" style="left:5.88%;top:66.58%"></span>
+    <span class="mk" style="left:5.05%;top:67.01%"></span>
+    <span class="mk fixed" style="left:29.43%;top:72.82%"></span>
+    <span class="mk ais-off" style="left:41.05%;top:73.1%"></span>
+    <span class="mk sus" style="left:45.83%;top:27.75%"></span>
+    <span class="tag" style="left:48.5%;top:22%">T005 · 215 m · no AIS<small>AIS went silent 95 min earlier</small></span>
+    <span class="tag" style="left:43%;top:75.5%">AIS stopped here · 14:24 UTC</span>
+    <div class="hint" aria-hidden="true">Drag to tilt · hover a target · double-click to reset</div>
+    <div class="hud-top"><b>S1C</b> · 24 Nov 2026 · 15:59 UTC · Varna</div>
+    <figcaption class="hud" id="screen-cap">
+      <span><i></i>AIS matches radar</span>
+      <span><i class="y"></i>Radar return, AIS silent</span>
+      <span><i class="b"></i>Fixed structure (gas platform)</span>
+      <span class="badge">REAL RADAR · SIMULATED AIS</span>
+    </figcaption>
+  </figure>
+
+  <aside class="readout" aria-label="What the radar pass shows">
+    <div class="card alert">
+      <h2>Alert on this pass</h2>
+      <div class="name">SYNTH TANKER 99</div>
+      <div class="score"><b>65</b><span>HIGH</span></div>
+      <ul class="why">
+        <li><b>+40</b> Radar target 29.2 km from where AIS stopped, within the 38.6 km it could cover in 95 min</li>
+        <li><b>+25</b> AIS silent from 14:24 UTC, inside receiver coverage</li>
+      </ul>
+      <p class="synth">Invented vessel, injected into simulated AIS for the demo. The radar is real.</p>
+    </div>
+    <div class="card">
+      <h2>Next radar pass over Varna</h2>
+      <div class="count" id="countdown" aria-live="off">—</div>
+      <p class="count-sub" id="countdown-sub">Estimated from the 12-day orbit cycle.</p>
+    </div>
+    <div class="card">
+      <h2>This pass</h2>
+      <div class="stats">
+        <div><b>15</b>ship-sized targets</div>
+        <div><b>~80–215 m</b>estimated length</div>
+        <div><b>250 km</b>radar swath</div>
+        <div><b>€0</b>data cost</div>
+      </div>
+    </div>
   </aside>
-  <div id="map" aria-label="Map"></div>
+</section>
+
+<!-- ===== PROBLEM ===== -->
+<section class="block" id="problem">
+  <div class="wrap">
+    <span class="eyebrow reveal">The problem</span>
+    <h2 class="reveal">A transponder is a promise. Nobody checks if it's kept.</h2>
+    <p class="lead reveal">AIS is the ship telling you where it is. It can be switched off or fed false coordinates. When you finance, insure or load a vessel, its AIS history is often the only record you have.</p>
+    <div class="proof reveal">
+      <div><b>~16,000</b><p>notable AIS gaps in the Black Sea, among 1,378 Russia-linked vessels, Sep 2020 – Sep 2025.</p><span class="src"><a href="https://www.ftm.eu/articles/switching-ais-off-shadow-fleet-going-even-darker" rel="noopener">Follow the Money, GFW data, Dec 2025</a></span></div>
+      <div><b>670+</b><p>vessels on the EU sanctions list after the 21st package. A 22nd package proposing 70+ more is pending.</p><span class="src"><a href="https://www.consilium.europa.eu/en/press/press-releases/2026/07/23/21st-package-of-sanctions-eu-hits-russian-energy-financial-services-and-crypto-hard/" rel="noopener">EU Council, Jul 2026</a></span></div>
+      <div><b>21–30%</b><p>of transport and energy vessel activity is missing from public tracking systems, worldwide.</p><span class="src"><a href="https://www.esa.int/Applications/Observing_the_Earth/Copernicus/Sentinel-1/Sentinel-1_and_AI_reveal_75_of_fishing_vessels_not_tracked" rel="noopener">Paolo et al., Nature 2024</a></span></div>
+      <div><b>&gt;90%</b><p>of vessels 50 m or longer are detected on Sentinel-1. Tankers and bulk carriers are well above that size.</p><span class="src"><a href="https://consensus.app/papers/details/w:4bbdd621-a83a-4aba-a570-7c945f8292f3/" rel="noopener">Paolo et al., Nature 2024</a></span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== STORY + HOW ===== -->
+<section class="block" id="how">
+  <div class="wrap story">
+    <div>
+      <span class="eyebrow reveal">It has already happened</span>
+      <h2 class="reveal">Four tankers "anchored" off Bulgaria and Romania. The radar saw empty sea.</h2>
+      <p class="lead reveal">In 2023, four tankers broadcast false AIS tracks in the western Black Sea while they were in fact near the Kerch Strait, about 400 miles north-east. One of them, TIVY GOLD, was missing from eleven Sentinel-1 scenes during its false-position periods and was detected normally before, after and in between. The method that caught them is the one ShadowAudit automates.</p>
+      <blockquote class="reveal">
+        "All four of the tankers were found to be missing from S1 imagery after entering the Black Sea, often repeatedly over several weeks."
+        <footer>Bjorn Bergman, SkyTruth / Global Fishing Watch, 31 May 2023 · <a href="https://globalfishingwatch.org/article/tankers-falsify-ais-tracking-positions-to-hide-entry-into-russian-black-sea-ports/" rel="noopener" style="color:var(--ocean-soft)">read the analysis</a></footer>
+      </blockquote>
+    </div>
+    <ol class="steps reveal" aria-label="How ShadowAudit works">
+      <li><div><strong>Radar finds every hull</strong><span>Each Sentinel-1 pass is scanned for ship-sized bright returns at sea, with land, harbours and known platforms masked out.</span></div></li>
+      <li><div><strong>AIS is placed at the exact second</strong><span>Each vessel's broadcast track is moved to the image time and paired one-to-one with a radar target.</span></div></li>
+      <li><div><strong>The mismatches become signals</strong><span>A radar hull with no AIS, a ship that went silent and could have reached it, a big ship broadcasting where the radar shows empty water.</span></div></li>
+      <li><div><strong>Signals build a vessel's history</strong><span>Look up an IMO and get every processed pass: score, reasons in plain language, radar crops.</span></div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ===== URGENCY ===== -->
+<section class="block" id="urgency">
+  <div class="wrap urgency">
+    <div>
+      <span class="eyebrow reveal">Why now</span>
+      <h2 class="reveal">The list keeps growing. Your exposure grows with it.</h2>
+      <p class="lead reveal">Those who insure, finance or load a sanctioned vessel carry legal exposure, as the P&amp;I clubs remind their members with every package. Screening names against a list does not tell you where a ship really was.</p>
+      <ol class="timeline reveal">
+        <li><time>23 Apr 2026</time><b>632 vessels listed</b><span>20th package: 46 added</span></li>
+        <li><time>23 Jul 2026</time><b>670+ vessels listed</b><span>21st package: 41 added, criteria extended to ships that supply the shadow fleet</span></li>
+        <li class="now"><time>23 Nov 2026</time><b>70+ more proposed</b><span>22nd package: proposed, not yet adopted</span></li>
+      </ol>
+      <p class="src reveal">Sources: <a href="https://finance.ec.europa.eu/news/eu-adopts-20th-package-sanctions-against-russia-2026-04-23_en" rel="noopener">European Commission</a> · <a href="https://www.consilium.europa.eu/en/press/press-releases/2026/07/23/21st-package-of-sanctions-eu-hits-russian-energy-financial-services-and-crypto-hard/" rel="noopener">EU Council</a> · <a href="https://www.gard.no/en/circulars/07-2026-eu-sanctions-21st-sanctions-package-against-russia/" rel="noopener">Gard</a> · <a href="https://container-news.com/eu-targets-shadow-fleet-and-russian-insured-tankers-in-new-sanctions-package/" rel="noopener">Container News</a></p>
+    </div>
+    <div class="big-count reveal">
+      <span class="eyebrow">Evidence has a shelf life</span>
+      <p style="margin:.8rem 0 1rem;font-size:1.05rem">The radar archive stays free forever. The AIS that explains it does not: free live feeds keep no history. Every pass we don't record is a cross-check nobody can run later.</p>
+      <div class="count" id="countdown-2">—</div>
+      <p class="count-sub">until the next estimated Sentinel-1 pass over Varna</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== VALUE STACK ===== -->
+<section class="block" id="value">
+  <div class="wrap">
+    <span class="eyebrow reveal">What one look-back gives you</span>
+    <h2 class="reveal">Physical evidence, not another opinion.</h2>
+    <p class="lead reveal">One IMO number in. Out comes what the satellite saw, pass by pass, ready for a compliance file.</p>
+    <div class="stack">
+      <article class="reveal">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M3 9h3M18 15h3"/></svg>
+        <h3>Radar crops with a scene ID</h3>
+        <p>The actual Sentinel-1 pixels for each finding, with the scene ID and UTC time. Any auditor can pull the same scene and check.</p>
+      </article>
+      <article class="reveal">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5M4 19h16"/><path d="M8 15l4-4 3 3 5-6"/></svg>
+        <h3>A 0–100 score that explains itself</h3>
+        <p>Every point is tied to a signal and a sentence: what happened, where, and why it counts.</p>
+      </article>
+      <article class="reveal">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <h3>Coverage confidence</h3>
+        <p>In how many processed passes the vessel was seen by AIS, on radar, or as a silent suspect. You know how much the history is worth.</p>
+      </article>
+      <article class="reveal">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v5c0 4.5-3.4 8.4-8 9-4.6-.6-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>
+        <h3>Fair to honest ships</h3>
+        <p>When many vessels jump at once, it's treated as GNSS jamming, not guilt. Those penalties are kept on record and waived.</p>
+      </article>
+      <article class="reveal">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h20M5 20V9l7-5 7 5v11"/><path d="M9 20v-6h6v6"/></svg>
+        <h3>Offshore infrastructure context</h3>
+        <p>Returns at known platforms are set aside. Positions are checked against EMODnet offshore infrastructure.</p>
+      </article>
+      <article class="reveal">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>
+        <h3>A printable dossier</h3>
+        <p>JSON for your systems, a clean HTML page you can print to PDF for the file.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ===== WHO ===== -->
+<section class="block" id="who">
+  <div class="wrap">
+    <span class="eyebrow reveal">Built for</span>
+    <h2 class="reveal">Anyone who signs before the ship docks.</h2>
+    <ul class="who reveal">
+      <li>Trade-finance banks</li><li>Marine insurers &amp; P&amp;I</li><li>Port terminals</li><li>Commodity traders</li><li>Customs &amp; border authorities</li>
+    </ul>
+    <div class="gap reveal">
+      <p style="margin:0">The EU already runs radar-plus-AIS surveillance through EMSA, but access is <b>restricted to authorised public users</b>. Private companies carrying the sanctions risk have no equivalent built on the same free Copernicus data. ShadowAudit is that equivalent.</p>
+      <p class="src" style="margin:.6rem 0 0"><a href="https://emsa.europa.eu/csn-menu.html" rel="noopener">EMSA Copernicus Maritime Surveillance</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== FINAL CTA ===== -->
+<section class="final">
+  <div class="wrap">
+    <span class="eyebrow">Your turn</span>
+    <h2 style="font-size:clamp(1.8rem,3vw,2.8rem);line-height:1.1;letter-spacing:-.02em;margin:.8rem auto 1rem">Look up a ship before you sign for it.</h2>
+    <p class="lead">Open the demo, pick a pass, and follow SYNTH TANKER 99: it shows up on four real radar passes off Varna and goes silent on AIS before two of them.</p>
+    <div class="ctas">
+      <a class="btn btn-sun" href="app.html">Open the live map <span class="arr" aria-hidden="true">→</span></a>
+      <a class="btn btn-ghost" href="demo/vessels/9009995.html">Read the vessel report <span class="arr" aria-hidden="true">→</span></a>
+    </div>
+  </div>
+</section>
 </main>
 
-<footer class="footer">
-  <div id="disclaimer">Behavioural and physical risk indicators for compliance prioritisation; not a legal determination.</div>
-  <div>Contains modified Copernicus Sentinel data, processed by ESA, via Microsoft Planetary Computer · © OpenStreetMap contributors (ODbL) · EMODnet Human Activities (CC BY 4.0)</div>
+<footer class="foot">
+  <div class="wrap">
+    <p>ShadowAudit · CASSINI Hackathon, Challenge #3. Behavioural and physical risk indicators for compliance prioritisation; not a legal determination.</p>
+    <p>Demo vessels named SYNTH are invented; their AIS is simulated. Contains modified Copernicus Sentinel data, processed by ESA, via Microsoft Planetary Computer · © OpenStreetMap contributors (ODbL) · EMODnet Human Activities (CC BY 4.0).</p>
+  </div>
 </footer>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js?v=20261128c"></script>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js"}}</script>
+<script type="module" src="landing-radar.js?v=20261129a"></script>
+<script>
+// Estimated Sentinel-1 passes over Varna (pitch/03_dovada_noastra_varna.md; confirm with detect_pass --list)
+const PASSES = [
+  ["2026-11-29T04:13:00Z","Sentinel-1D, descending"],
+  ["2026-11-30T15:59:00Z","Sentinel-1D, ascending"],
+  ["2026-12-05T04:13:00Z","Sentinel-1C, descending"],
+  ["2026-12-06T15:59:00Z","Sentinel-1C, ascending"],
+];
+const c1 = document.getElementById("countdown"), c2 = document.getElementById("countdown-2"),
+      sub = document.getElementById("countdown-sub");
+const pad = n => String(n).padStart(2,"0");
+function tick(){
+  const now = Date.now();
+  const next = PASSES.find(([t]) => Date.parse(t) > now);
+  if(!next){ c1.textContent = c2.textContent = "Check schedule"; sub.textContent = "Estimates ran out; run detect_pass --list."; return; }
+  let s = Math.floor((Date.parse(next[0]) - now)/1000);
+  const d = Math.floor(s/86400); s%=86400;
+  const txt = (d ? d+"d " : "") + pad(Math.floor(s/3600))+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60);
+  c1.textContent = c2.textContent = txt;
+  sub.textContent = next[1] + " · " + next[0].slice(0,16).replace("T"," ") + " UTC (estimate)";
+}
+tick(); setInterval(tick, 1000);
+
+// One gentle reveal per element as it enters; no scroll-jacking, no snapping.
+const els = document.querySelectorAll(".reveal");
+if (matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) {
+  els.forEach(e => e.classList.add("in"));
+} else {
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target); }
+  }), {rootMargin:"0px 0px -8% 0px"});
+  els.forEach(e => io.observe(e));
+}
+</script>
 </body>
 </html>

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ShadowAudit · maritime look-back from radar and AIS</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="style.css?v=20261129a">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><a href="./">ShadowAudit</a><span>Sentinel-1 radar × AIS look-back</span></div>
+  <label class="pass-pick">Pass
+    <select id="pass-select" aria-label="Radar pass"></select>
+  </label>
+  <div id="mode-badge" class="badge" role="status">loading…</div>
+  <div id="pass-info" class="pass-info"></div>
+</header>
+
+<main class="layout">
+  <aside class="panel">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="alerts" role="tab">Alerts <span id="alert-count" class="count"></span></button>
+      <button class="tab" data-tab="vessels" role="tab">Vessel lookup</button>
+    </nav>
+    <section id="tab-alerts" class="tab-body active"></section>
+    <section id="tab-vessels" class="tab-body">
+      <input id="imo-search" type="search" placeholder="Search IMO or vessel name" autocomplete="off">
+      <ul id="vessel-list" class="vessel-list"></ul>
+      <div id="vessel-detail"></div>
+    </section>
+  </aside>
+  <div id="map" aria-label="Map"></div>
+</main>
+
+<footer class="footer">
+  <div id="disclaimer">Behavioural and physical risk indicators for compliance prioritisation; not a legal determination.</div>
+  <div>Contains modified Copernicus Sentinel data, processed by ESA, via Microsoft Planetary Computer · © OpenStreetMap contributors (ODbL) · EMODnet Human Activities (CC BY 4.0)</div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="app.js?v=20261128c"></script>
+</body>
+</html>
