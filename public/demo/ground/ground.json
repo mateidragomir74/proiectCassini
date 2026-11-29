@@ -1,0 +1,83 @@
+{
+  "bounds": {
+    "west": 27.42188,
+    "south": 42.55308,
+    "east": 29.35547,
+    "north": 43.70759
+  },
+  "size": [
+    2816,
+    2304
+  ],
+  "image": "ground.jpg",
+  "mask": "land_mask.png",
+  "places": [
+    {
+      "name": "Varna",
+      "lon": 27.91667,
+      "lat": 43.20739,
+      "kind": "city"
+    },
+    {
+      "name": "Dobrich",
+      "lon": 27.82974,
+      "lat": 43.56884,
+      "kind": "city"
+    },
+    {
+      "name": "Provadia",
+      "lon": 27.44387,
+      "lat": 43.17864,
+      "kind": "town"
+    },
+    {
+      "name": "Pomorie",
+      "lon": 27.61678,
+      "lat": 42.56841,
+      "kind": "town"
+    },
+    {
+      "name": "Nesebar",
+      "lon": 27.71675,
+      "lat": 42.66079,
+      "kind": "town"
+    },
+    {
+      "name": "Balchik",
+      "lon": 28.16811,
+      "lat": 43.40494,
+      "kind": "town"
+    },
+    {
+      "name": "Kavarna",
+      "lon": 28.33901,
+      "lat": 43.43328,
+      "kind": "town"
+    },
+    {
+      "name": "Devnya",
+      "lon": 27.55649,
+      "lat": 43.21842,
+      "kind": "town"
+    },
+    {
+      "name": "Beloslav",
+      "lon": 27.70484,
+      "lat": 43.19055,
+      "kind": "town"
+    },
+    {
+      "name": "Aksakovo",
+      "lon": 27.81736,
+      "lat": 43.25863,
+      "kind": "town"
+    },
+    {
+      "name": "Cape Kaliakra",
+      "lon": 28.46522,
+      "lat": 43.36037,
+      "kind": "cape"
+    }
+  ],
+  "credit": "\u00a9 OpenStreetMap contributors (ODbL)"
+}
