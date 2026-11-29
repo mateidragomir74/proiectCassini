@@ -9,10 +9,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<!-- the import map must come before any module load or preload: Firefox ignores a map that arrives later -->
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js?v=0.170.0" } }</script>
 <link rel="modulepreload" href="vendor/three.module.min.js?v=0.170.0">
 <link rel="stylesheet" href="map3d.css?v=20261129d">
 <link rel="stylesheet" href="map3d/panel.css?v=20261129d">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js?v=0.170.0" } }</script>
 </head>
 <body>
 <h1 class="sr-only">ShadowAudit 3D audit view</h1>
