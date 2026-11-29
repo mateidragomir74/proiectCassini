@@ -218,6 +218,31 @@ section.block{padding:clamp(3.5rem,7vw,6rem) 0}
 .gap{background:linear-gradient(90deg,rgba(27,143,196,.14),rgba(47,199,159,.10));border-radius:var(--radius);box-shadow:var(--shadow);padding:1.3rem 1.4rem;max-width:760px}
 .gap b{color:var(--sea-soft)}
 
+/* ---------- pricing ---------- */
+.plans{display:grid;grid-template-columns:1.45fr 1fr;gap:1rem;align-items:stretch}
+.plan{background:var(--deep);border-radius:var(--radius);padding:1.6rem 1.6rem 1.5rem;box-shadow:var(--shadow);display:flex;flex-direction:column}
+.plan.lead-plan{background:linear-gradient(180deg,rgba(245,200,66,.09),var(--deep) 55%);box-shadow:var(--shadow),inset 0 2px 0 var(--sun)}
+.plan h3{margin:0;font-size:1.05rem}
+.plan .for{margin:.2rem 0 0;color:var(--muted);font-size:.9rem}
+.price{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .7rem;margin:1.2rem 0 .3rem}
+.price b{font:600 clamp(2.4rem,4.4vw,3.6rem)/1 var(--mono);color:var(--sun);letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.plan:not(.lead-plan) .price b{font-size:clamp(2rem,3.2vw,2.6rem);color:var(--text)}
+.price span{color:var(--muted);font-size:.9rem}
+.per-ship{margin:0 0 1.1rem;font:500 .8rem/1.4 var(--mono);color:var(--sea-soft)}
+.incl{list-style:none;margin:0 0 1.4rem;padding:0;font-size:.92rem}
+.incl li{padding:.55rem 0;border-top:1px solid var(--line)}
+.incl li b{font-weight:700}
+.plan .btn{align-self:flex-start;margin-top:auto}
+.scale{margin-top:1rem;background:linear-gradient(90deg,rgba(27,143,196,.14),rgba(47,199,159,.10));border-radius:var(--radius);box-shadow:var(--shadow);padding:1.2rem 1.4rem}
+.scale table{width:100%;border-collapse:collapse;font-size:.9rem}
+.scale caption{text-align:left;color:var(--muted);font-size:.9rem;padding-bottom:.6rem}
+.scale th,.scale td{text-align:left;padding:.55rem .8rem .55rem 0;border-top:1px solid var(--line);vertical-align:baseline;font-weight:400}
+.scale th{font-weight:600}
+.scale td.amt{font:600 .95rem/1.3 var(--mono);white-space:nowrap}
+.scale tr.us th,.scale tr.us td.amt{color:var(--sun)}
+.scale td.note{color:var(--muted)}
+.price-fine{margin:.9rem 0 0;font-size:.78rem;color:var(--muted)}
+.price-fine a{color:var(--ocean-soft)}
 
 .final{text-align:center;padding:clamp(4rem,8vw,7rem) 0;
   background:radial-gradient(50% 80% at 50% 100%,rgba(47,199,159,.14),transparent 70%)}
@@ -241,7 +266,10 @@ footer.foot p{margin:.3rem 0}
 @media (max-width:760px){
   .nav ul{display:none}
   .nav .btn{margin-left:auto}
-  .cinema,.story,.urgency,.stack{grid-template-columns:1fr}
+  .cinema,.story,.urgency,.stack,.plans{grid-template-columns:1fr}
+  .scale table,.scale caption,.scale tbody,.scale tr,.scale th,.scale td{display:block}
+  .scale tr{border-top:1px solid var(--line);padding:.6rem 0}
+  .scale th,.scale td{border:0;padding:.1rem 0}
   .tag{display:none}
   /* legend: one compact line under the figure, short labels */
   .screen{margin-bottom:3rem}   /* room for the legend below */
@@ -313,6 +341,7 @@ html.js .screen.gl::before{opacity:0}
     <li><a href="#problem">The problem</a></li>
     <li><a href="#how">How it works</a></li>
     <li><a href="#value">What you get</a></li>
+    <li><a href="#pricing">Pricing</a></li>
   </ul>
   <a class="btn btn-sun" href="app.html">Open the live map</a>
 </header>
@@ -507,6 +536,50 @@ html.js .screen.gl::before{opacity:0}
     <div class="gap reveal">
       <p style="margin:0">The EU already runs radar-plus-AIS surveillance through EMSA, but access is <b>restricted to authorised public users</b>. Private companies carrying the sanctions risk have no equivalent built on the same free Copernicus data. ShadowAudit is that equivalent.</p>
       <p class="src" style="margin:.6rem 0 0"><a href="https://emsa.europa.eu/csn-menu.html" rel="noopener">EMSA Copernicus Maritime Surveillance</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== PRICING (price from the pitch deck, 2026-11-29; sources in research/07) ===== -->
+<section class="block" id="pricing">
+  <div class="wrap">
+    <span class="eyebrow reveal">Pricing</span>
+    <h2 class="reveal">One flat price per company.</h2>
+    <p class="lead reveal">ShadowAudit is a subscription for banks, insurers and ports. We are starting with free pilots.</p>
+    <div class="plans">
+      <article class="plan lead-plan reveal" aria-labelledby="plan-sub">
+        <h3 id="plan-sub">Subscription</h3>
+        <p class="for">For banks, insurers and ports that sign before the ship docks.</p>
+        <p class="price"><b>€1,000</b><span>per company, per month</span></p>
+        <p class="per-ship">€12,000 a year</p>
+        <ul class="incl">
+          <li><b>Vessel reports by IMO number</b>: score with reasons, radar crops with scene IDs, coverage confidence</li>
+          <li><b>The map of every processed Sentinel-1 pass</b>, with radar targets, AIS and alerts</li>
+          <li>JSON for your systems and a printable page for the file</li>
+        </ul>
+        <a class="btn btn-sun" href="demo/vessels/9009995.html">See a sample report <span class="arr" aria-hidden="true">→</span></a>
+      </article>
+      <article class="plan reveal" aria-labelledby="plan-pilot">
+        <h3 id="plan-pilot">Free pilot</h3>
+        <p class="for">For the first companies on board.</p>
+        <p class="price"><b>€0</b><span>while we launch</span></p>
+        <ul class="incl">
+          <li>The same reports and map as the subscription</li>
+          <li>Paid subscriptions start after the pilot phase</li>
+        </ul>
+        <a class="btn btn-ghost" href="app.html">Open the live map <span class="arr" aria-hidden="true">→</span></a>
+      </article>
+    </div>
+    <div class="scale reveal">
+      <table>
+        <caption>For scale: published prices of vessel-level tools.</caption>
+        <tbody>
+          <tr class="us"><th scope="row">ShadowAudit</th><td class="amt">€12,000 a year</td><td class="note">per company</td></tr>
+          <tr><th scope="row">Windward Trading and Shipping</th><td class="amt">$29,000 a year</td><td class="note">per user; list price, terms by private offer</td></tr>
+          <tr><th scope="row">TankerTrackers Corporate</th><td class="amt">$50,000 a year</td><td class="note">10 licences; tankers only</td></tr>
+        </tbody>
+      </table>
+      <p class="price-fine">Different currencies and scopes. Sources read on 29 Nov 2026: <a href="https://aws.amazon.com/marketplace/pp/prodview-poyecpezfq2ee" rel="noopener">AWS Marketplace</a> · <a href="https://tankertrackers.com/faq/entry/what-products-and-services-are-available" rel="noopener">TankerTrackers FAQ</a></p>
     </div>
   </div>
 </section>
