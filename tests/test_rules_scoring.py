@@ -197,6 +197,17 @@ def test_position_contradicted_moves_the_target_into_the_vessel_alert():
     assert "230 m" in a["explanation"] and "13.6 km" in a["explanation"]
 
 
-def test_position_contradicted_is_waived_inside_a_jamming_zone():
-    from shadowaudit.interference import ZONE_TYPES
-    assert "ais_position_contradicted" in ZONE_TYPES
+def test_position_contradicted_is_waived_inside_a_jamming_zone_but_never_forms_one():
+    from shadowaudit.scoring import apply_interference
+    jump = {"implied_kn": 400, "distance_km": 4.0, "between_min": 0.3}
+    pc = {"distance_km": 13.7, "radar_length_m": 230, "declared_length_m": 228.0}
+    jams = [_ev("position_jump", m, 28.30 + 0.01 * k, 43.20, minutes=k, detail=dict(jump)) for k, m in enumerate((1, 2, 3))]
+    con = _ev("ais_position_contradicted", 777, 28.31, 43.20, minutes=1, scene="s", target="T15", detail=dict(pc))
+    evs = jams + [con]
+    apply_interference(evs)
+    assert con["detail"].get("waived_by_zone")
+    a = next(x for x in build_alerts(evs, []) if x["mmsi"] == 777)
+    assert a["score"] == 0 and a["factors"][0]["waived"]
+    alone = [_ev("ais_position_contradicted", m, 28.30 + 0.01 * m, 43.20, scene="s", target=f"T{m}", detail=dict(pc))
+             for m in (1, 2, 3)]
+    assert apply_interference(alone) == []                   # three spoofers do not make a jamming zone

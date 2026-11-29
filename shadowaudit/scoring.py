@@ -154,7 +154,7 @@ def _why_plain(typ: str, evs: list[dict]) -> str:
                 f"but the radar shows nothing there")
     elif typ == "ais_position_contradicted":
         text = (f"radar target {e['target']}, {round(d['radar_length_m'])} m long and without AIS, lies "
-                f"{d['distance_km']} km from that AIS position: consistent with the declared "
+                f"{d['distance_km']} km from where AIS puts the vessel: consistent with the declared "
                 f"{round(d['declared_length_m'])} m, so it is likely the real ship and the broadcast position false")
     elif typ == "speed_inconsistency":
         text = (f"moved at {d['implied_kn']} kn between two fixes {d['between_min']} min apart "

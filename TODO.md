@@ -48,6 +48,7 @@ Legendă: ✅ gata · 🟡 făcut, dar doar pe `hackathon-build` (nu e în `main
 - [ ] Motor de scor 0–100. Ponderile din README rămân doar ca variantă de rezervă (fără sursă); ținta e scorul învățat de mai jos
 - [ ] Hartă de hotspot-uri + prognoză de risc pe zone
 - [ ] Export dosar PDF/JSON (imagini radar, ID-uri de scenă, timestamp UTC, disclaimer)
+- [ ] Regula `ais_position_contradicted` (poziție AIS contrazisă de radar, 29 nov): `site.py` încă exportă ținta revendicată ca „dark”; la următoarea reconstruire a demo-ului trebuie clasa „spoofed” în `layers.json` (acum o face doar `app.js`, pentru cazurile din PocketBase). Pragurile (20 km, 40 m / 25%, +30) sunt de calibrat pe date reale
 
 ### AI: scor învățat din lista de sancțiuni UE (ales pe 2026-11-28)
 

@@ -34,10 +34,13 @@
   var PB = "https://cassini-db.andreidobrin.com";
   var PB_FIELDS = "id,imo,mmsi,name,vessel_type,declared_length_m,synthetic,data_mode,risk_score,risk_tier,finding," +
     "scene,acquired,ais_position,radar_position,explanation,signals,sar_evidence";
-  var pbReady = fetch(PB + "/api/collections/vessels/records?perPage=200&sort=-risk_score&fields=" + PB_FIELDS)
-    .then(function (r) { if (!r.ok) throw new Error("pb " + r.status); return r.json(); })
-    .then(function (d) { return (d.items || []).map(function (v) { v.source = "pb"; return v; }); })
-    .catch(function () { return []; });
+  var PB_TIMEOUT_MS = 3000;           // a slow or hung database must not hold the map back
+  var pbReady = Promise.race([
+    fetch(PB + "/api/collections/vessels/records?perPage=200&sort=-risk_score&fields=" + PB_FIELDS)
+      .then(function (r) { if (!r.ok) throw new Error("pb " + r.status); return r.json(); })
+      .then(function (d) { return (d.items || []).map(function (v) { v.source = "pb"; return v; }); }),
+    new Promise(function (resolve) { setTimeout(function () { resolve([]); }, PB_TIMEOUT_MS); })
+  ]).catch(function () { return []; });
   function pbCasesFor(scene) {
     return pbReady.then(function (list) { return list.filter(function (v) { return v.scene === scene; }); });
   }

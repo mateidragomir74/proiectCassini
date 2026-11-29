@@ -45,6 +45,8 @@ _TEXT = {
     "sar_gap_confirmation": "AIS was silent before the radar pass and a ship-sized radar target without AIS "
                             "lies where the vessel could have reached.",
     "ais_no_radar_return": "AIS reported the vessel in open sea but the radar saw nothing there.",
+    "ais_position_contradicted": "A radar target of the vessel's size without AIS lies near the position AIS "
+                                 "reported, where the radar saw nothing: the broadcast position is likely false.",
     "speed_inconsistency": "Reported speed does not fit the reported positions.",
     "loitering": "The vessel stayed in one area at low speed.",
     "position_jump": "The reported position jumped further than the vessel could travel.",

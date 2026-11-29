@@ -15,7 +15,8 @@ import numpy as np
 
 from .rules import _km
 
-ZONE_TYPES = ("position_jump", "speed_inconsistency", "ais_position_contradicted")
+SEED_TYPES = ("position_jump", "speed_inconsistency")                    # these form zones
+ZONE_TYPES = SEED_TYPES + ("ais_position_contradicted",)                 # these are waived inside one
 PAD_KM = 0.5            # a zone circle is the cluster's extent plus this margin
 
 
@@ -31,7 +32,7 @@ def find_zones(events: list[dict], radius_km: float = 15, window_min: float = 60
     """Cluster position_jump / speed_inconsistency events (single linkage: within radius_km and
     window_min of another event of the cluster). A cluster with events from >= min_vessels distinct
     vessels becomes a zone."""
-    cand = [e for e in events if e["type"] in ZONE_TYPES and e.get("mmsi") is not None]
+    cand = [e for e in events if e["type"] in SEED_TYPES and e.get("mmsi") is not None]
     n = len(cand)
     if n < min_vessels:
         return []
