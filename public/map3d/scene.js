@@ -7,6 +7,7 @@ import { project, PLANE_W, unitsPerKm, haversineKm } from "./geo.js";
 import { targetText, aisText } from "./data.js";
 
 export const COLORS = { matched: 0x2fbf62, dark: 0xe5484d, suspect: 0xf08a24, spoofed: 0xf08a24, fixed: 0x8a5cd6, unchecked: 0x8aa0b8 };
+const ORANGE = 0xf08a24, ZONE = 0x7b3fc4, ZONE_EDGE = 0xa57be0;
 const AIS_CYAN = 0x3cc8e8, AIS_EDGE = 0x0b6f87, MAGENTA = 0xd946c8, ABYSS = 0x03121a;
 // Plain-ground stand-in used only when ground.json cannot be loaded: the area the plan names for the bake.
 const FALLBACK_BOUNDS = { west: 27.42188, south: 42.55308, east: 29.35547, north: 43.70759 };
@@ -44,7 +45,7 @@ const GROUND_FRAG = `
 
 const RADAR_FRAG = `
   uniform sampler2D uMap; uniform sampler2D uMask; uniform float uHasMap; uniform float uHasMask;
-  uniform vec4 uGround; uniform vec2 uSize; uniform float uReveal; uniform float uAsc;
+  uniform vec4 uGround; uniform vec2 uSize; uniform float uReveal; uniform float uAsc; uniform float uDim;
   varying vec2 vUv; varying vec2 vW;
   const vec3 deep = vec3(0.012, 0.075, 0.105);
   const vec3 sea  = vec3(0.184, 0.780, 0.624);
@@ -75,7 +76,7 @@ const RADAR_FRAG = `
     vec3 outc = mix(col, vec3(0.62, 0.91, 0.82), frame);
     outc = mix(outc, vec3(0.86, 1.0, 0.95), line);
     float a = max(max(seaA, max(frame * 0.85, soft * 0.07)), line * 0.95);
-    gl_FragColor = vec4(outc, a);
+    gl_FragColor = vec4(outc, a * uDim);
   }`;
 
 const GLOW_FRAG = `
@@ -113,6 +114,52 @@ function flat(geo, color, opacity, y, order) {
 }
 function discGeo(r, seg = 40) { const g = new THREE.CircleGeometry(r, seg); g.rotateX(-Math.PI / 2); return g; }
 function ringGeo(a, b, seg = 48, start = 0) { const g = new THREE.RingGeometry(a, b, seg, 1, start); g.rotateX(-Math.PI / 2); return g; }
+
+function ribbon(curve, width) {
+  const n = curve.length, pos = [], uv = [], idx = [], cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + curve[i].distanceTo(curve[i - 1]));
+  for (let i = 0; i < n; i++) {
+    const a = curve[Math.max(0, i - 1)], b = curve[Math.min(n - 1, i + 1)];
+    const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * width / 2, nz = dx / l * width / 2;
+    pos.push(curve[i].x + nx, curve[i].y, curve[i].z + nz, curve[i].x - nx, curve[i].y, curve[i].z - nz);
+    uv.push(cum[i] / cum[n - 1], 0, cum[i] / cum[n - 1], 1);
+    if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return { geo: g, len: cum[n - 1] };
+}
+
+
+// Flat ribbon along a polyline with a dash pattern (dash = length of one period in scene units, duty = filled share).
+// uGrow (0..1) draws it from its start; head adds the bright growing tip.
+function lineMesh(pts, { width = 0.003, color = 0xffffff, dash = 0, duty = 0.6, alpha = 1, head = false, order = 9, grow = 1 } = {}) {
+  const rb = ribbon(pts, width);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    uniforms: { uGrow: { value: grow }, uLen: { value: rb.len }, uColor: { value: new THREE.Color(color) }, uDash: { value: dash }, uDuty: { value: duty }, uAlpha: { value: alpha }, uHead: { value: head ? 1 : 0 } },
+    vertexShader: VERT_UV,
+    fragmentShader: `uniform float uGrow; uniform float uLen; uniform vec3 uColor; uniform float uDash; uniform float uDuty; uniform float uAlpha; uniform float uHead; varying vec2 vUv;
+      void main(){
+        float u = vUv.x; if (u > uGrow) discard;
+        float d = uDash > 0.0 ? step(fract(u * uLen / uDash), uDuty) : 1.0;
+        float edge = 1.0 - pow(abs(vUv.y - 0.5) * 2.0, 3.0);
+        float h = uHead * exp(-(uGrow - u) * uLen * 55.0);
+        gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.93, 0.8), h * 0.7), (d * 0.95 + h * 0.35) * edge * uAlpha);
+      }`,
+  });
+  const m = new THREE.Mesh(rb.geo, mat); m.renderOrder = order; m.frustumCulled = false; m.userData.len = rb.len;
+  return m;
+}
+const flatLine = (a, b, y = 0.02) => [new THREE.Vector3(a.x, y, a.z), new THREE.Vector3(b.x, y, b.z)];
+function arcCurve(a, b, n = 72, h0 = 0.075) {
+  const c = [];
+  for (let i = 0; i <= n; i++) { const u = i / n; c.push(new THREE.Vector3(a.x + (b.x - a.x) * u, 0.024 + h0 * 4 * u * (1 - u), a.z + (b.z - a.z) * u)); }
+  return c;
+}
+const squareGeo = (s) => { const m = new THREE.PlaneGeometry(s, s); m.rotateX(-Math.PI / 2); return m; };
+const ll = ([lon, lat]) => project(lon, lat);
+const hhmm = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toISOString().slice(11, 16); };
 
 export function createScene(host, { ground = null, groundTexture = null, maskTexture = null, reducedMotion = false, failGl = false } = {}) {
   if (failGl) throw new Error("WebGL disabled by ?fail=gl");
@@ -170,7 +217,7 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     uniforms: {
       uMap: { value: null }, uHasMap: { value: 0 }, uMask: { value: maskTexture }, uHasMask: { value: maskTexture ? 1 : 0 },
       uGround: { value: new THREE.Vector4(gNW.x, gNW.z, gW, gD) }, uSize: { value: new THREE.Vector2(rW, rD) },
-      uReveal: { value: 1 }, uAsc: { value: 1 },
+      uReveal: { value: 1 }, uAsc: { value: 1 }, uDim: { value: 1 },
     },
     vertexShader: `varying vec2 vUv; varying vec2 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: RADAR_FRAG,
@@ -182,6 +229,14 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   // ---------- markers, rebuilt by setPass ----------
   const marks = new THREE.Group();
   scene.add(marks);
+  // one group per layer switch; each keeps its own children across setPass
+  const layerG = {};
+  for (const k of ["targets", "ais", "infra", "zones", "links"]) { layerG[k] = new THREE.Group(); marks.add(layerG[k]); }
+  const layerOn = { radar: true, targets: true, ais: true, links: true, infra: true, zones: true };
+  let storyActive = false, cases = [], pinLabel = null;
+  const hiLabels = [];
+  const hiG = new THREE.Group(), pinG = new THREE.Group();
+  scene.add(hiG, pinG);
   const storyG = new THREE.Group();
   scene.add(storyG);
   let items = [];                 // pickable things: { kind, item, id, pos, text[], label?, group, vy, setLit? }
@@ -214,10 +269,10 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     sb = null;
   }
   const clearAll = () => {
-    for (const o of [...marks.children]) { marks.remove(o); disposeTree(o); }
+    for (const g of [...Object.values(layerG), hiG, pinG]) for (const o of [...g.children]) { g.remove(o); disposeTree(o); }
     disposeStory();
-    labels.splice(0).forEach((l) => l.el.remove());
-    items = []; breathers.length = 0; hover = selected = null; hot.hidden = true; card.hidden = true;
+    labels.splice(0).forEach((l) => l.el.remove()); hiLabels.length = 0; pinLabel = null;
+    items = []; breathers.length = 0; cases = []; hover = selected = null; hot.hidden = true; card.hidden = true;
   };
 
   function addPlaces() {
@@ -240,7 +295,8 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
 
   function targetMarker(t) {
     const q = project(t.lon, t.lat);
-    const sus = t.class === "suspect" || t.class === "spoofed";
+    const sus = t.class === "suspect" || t.class === "spoofed" || t.class === "dark";
+    const litScale = t.class === "spoofed" ? 1.6 : t.class === "dark" ? 1.3 : 1.45;
     const fixed = t.class === "fixed";
     const r0 = 0.0135 + 0.009 * Math.min(t.length_m || 100, 250) / 250;
     const g = new THREE.Group();
@@ -264,13 +320,13 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     const it = { kind: "target", item: t, id: t.id, pos: new THREE.Vector3(q.x, Y_MARK, q.z), text: targetText(t), group: g, r: r0, vy: 0.5 - q.z, lit: 1 };
     if (sus) {
       const plain = look(COLORS.unchecked, r0, 0.05, 0.006, 0.55, false);
-      const lit = look(COLORS[t.class], r0 * 1.45, 0.34, 0.011, 1.5, true);
+      const lit = look(COLORS[t.class], r0 * litScale, 0.34, 0.011, 1.5, true);
       it.label = addLabel(t.id, new THREE.Vector3(q.x, Y_MARK, q.z), "id", 0, -2);
-      it.label.worldR = r0 * 1.45 * 1.75;          // sits just above the lit ring at any zoom
-      it.setLit = (k) => { it.lit = k; fade(lit, k); fade(plain, 1 - k); it.label.a = k; };
+      it.label.worldR = r0 * litScale * 1.75; it.label.owner = "targets";          // sits just above the lit ring at any zoom
+      it.litR = r0 * litScale; it.setLit = (k) => { it.lit = k; fade(lit, k); fade(plain, 1 - k); it.label.a = k; };
       it.setLit(1);
     } else look(COLORS[t.class] ?? COLORS.unchecked, r0, fixed ? 0.09 : 0.05, 0.006, fixed ? 0.8 : 0.55, false);
-    marks.add(g);
+    layerG.targets.add(g); it.layer = layerG.targets;
     items.push(it);
   }
 
@@ -287,8 +343,8 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
       g.add(flat(discGeo(0.0063, 24), AIS_EDGE, 0.95, 0, 6));
       g.add(flat(discGeo(0.0042, 24), AIS_CYAN, 1, 0.0006, 7));
     }
-    marks.add(g);
-    items.push({ kind: "ais", item: a, id: String(a.mmsi), name: a.name || String(a.mmsi), pos: new THREE.Vector3(q.x, Y_AIS, q.z), text: aisText(a), group: g, vy: 0.5 - q.z });
+    layerG.ais.add(g);
+    items.push({ kind: "ais", item: a, id: String(a.mmsi), name: a.name || String(a.mmsi), pos: new THREE.Vector3(q.x, Y_AIS, q.z), text: aisText(a), group: g, layer: layerG.ais, vy: 0.5 - q.z });
   }
 
   function platformMarker(f) {
@@ -300,9 +356,80 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     const d = (r) => { const m = new THREE.CircleGeometry(r, 4); m.rotateX(-Math.PI / 2); m.rotateY(Math.PI / 4); return m; };
     g.add(flat(d(0.0105), COLORS.fixed, 1, 0, 6));
     g.add(flat(d(0.0062), 0xd9c8f5, 1, 0.0006, 7));
-    marks.add(g);
-    const lbl = addLabel(name, new THREE.Vector3(q.x, Y_AIS, q.z), "platform", -14, 0, -1, -0.5);
-    items.push({ kind: "platform", item: f, id: name, pos: new THREE.Vector3(q.x, Y_AIS, q.z), text: [name, String(f.properties?.source || "")].filter(Boolean), group: g, label: lbl, vy: 0.5 - q.z });
+    layerG.infra.add(g);
+    const lbl = addLabel(name, new THREE.Vector3(q.x, Y_AIS, q.z), "platform", -14, 0, -1, -0.5); lbl.owner = "infra";
+    items.push({ kind: "platform", item: f, id: name, pos: new THREE.Vector3(q.x, Y_AIS, q.z), text: [name, String(f.properties?.source || "")].filter(Boolean), group: g, layer: layerG.infra, label: lbl, vy: 0.5 - q.z });
+  }
+
+
+  // ---------- database cases, zones, suspect links (the end state of a pass) ----------
+  const dropLabel = (l) => { if (!l) return; l.el.remove(); const i = labels.indexOf(l); if (i >= 0) labels.splice(i, 1); };
+  function makeFix(lonlat, withPulses = true, R = 0.0125) {
+    const q = ll(lonlat);
+    const fg = new THREE.Group(); fg.position.set(q.x, 0.02, q.z); fg.renderOrder = 9;
+    fg.add(flat(discGeo(R * 1.1, 40), ABYSS, 0.45, -0.0004, 8));
+    fg.add(flat(ringGeo(R * 0.58, R * 0.9, 56), ORANGE, 1, 0, 9));
+    fg.add(flat(ringGeo(R * 0.92, R * 1.04, 56), 0xffffff, 1, 0.0004, 10));
+    const pulses = withPulses ? [0, 1].map(() => { const m = flat(ringGeo(0.96, 1, 72), ORANGE, 0.5, -0.0006, 8); m.scale.setScalar(R); fg.add(m); return m; }) : [];
+    return { g: fg, pulses, R, pos: new THREE.Vector3(q.x, 0.02, q.z) };
+  }
+  // hollow orange square with a white core: the position a vessel's AIS claims
+  function claimShape(q) {
+    const g = new THREE.Group(); g.position.set(q.x, Y_AIS + 0.002, q.z);
+    const o = 0.0009;
+    g.add(flat(squareGeo(0.0215), ABYSS, 0.5, -0.0006, 6));
+    g.add(flat(ringGeo(0.0082 - o, 0.0117 + o, 4, Math.PI / 4), ABYSS, 0.9, 0, 6));
+    g.add(flat(ringGeo(0.0082, 0.0117, 4, Math.PI / 4), ORANGE, 1, 0.0006, 7));
+    const core = new THREE.CircleGeometry(0.0034, 4); core.rotateX(-Math.PI / 2); core.rotateY(Math.PI / 4);
+    g.add(flat(core, 0xffffff, 1, 0.0012, 8));
+    g.scale.setScalar(1.35);
+    return g;
+  }
+  const targetLL = (layers, id, fallback) => {
+    const t = (layers?.targets || []).find((x) => x.id === id);
+    if (t) return project(t.lon, t.lat);
+    return fallback ? project(fallback.lon, fallback.lat) : null;
+  };
+  function caseVisual(c, layers) {
+    const A = c.ais_position; if (!A) return;
+    const qa = project(A.lon, A.lat), ev = c.sar_evidence?.contradicted_by || {};
+    const qt = targetLL(layers, ev.target, c.radar_position);
+    const track = (c.ais_track || []).filter((p) => p && isFinite(p.lon) && isFinite(p.lat)).map((p) => { const q = project(p.lon, p.lat); return new THREE.Vector3(q.x, 0.016, q.z); });
+    if (track.length > 1) {
+      track.push(new THREE.Vector3(qa.x, 0.016, qa.z));
+      layerG.links.add(lineMesh(track, { width: 0.0046, color: ABYSS, dash: 0.014, duty: 0.6, alpha: 0.55, order: 7 }));
+      layerG.links.add(lineMesh(track, { width: 0.0024, color: AIS_CYAN, dash: 0.014, duty: 0.6, alpha: 0.95, order: 8 }));
+    }
+    if (qt) layerG.links.add(lineMesh(flatLine(qa, qt), { width: 0.0048, color: 0xff9a35, dash: 0.0125, duty: 0.45, order: 9 }));
+    const g = claimShape(qa); layerG.links.add(g);
+    const lbl = addLabel("AIS claim: " + (c.name || c.mmsi), new THREE.Vector3(qa.x, Y_AIS, qa.z), "story reach", 16, 0, 0, -0.5); lbl.owner = "links";
+    items.push({ kind: "claim", item: c, id: "claim:" + c.id, hot: (c.name || c.mmsi) + ": AIS claims it is here", pos: new THREE.Vector3(qa.x, Y_AIS, qa.z), group: g, layer: layerG.links, vy: 0.5 - qa.z,
+      text: [(c.name || "") + " (MMSI " + c.mmsi + ")", "AIS position at the pass. The radar sees no ship here.", "Score " + c.risk_score + " (" + c.risk_tier + ")"] });
+  }
+  function zoneVisual(z) {
+    const q = ll(z.centre), R = z.radius_km * unitsPerKm(z.centre[1]);
+    const g = new THREE.Group();
+    const disc = flat(discGeo(R, 128), ZONE, 0.13, 0.008, 3); disc.position.set(q.x, 0.008, q.z); g.add(disc);
+    const edge = []; for (let i = 0; i <= 160; i++) { const a = i / 160 * Math.PI * 2; edge.push(new THREE.Vector3(q.x + R * Math.cos(a), 0.009, q.z + R * Math.sin(a))); }
+    g.add(lineMesh(edge, { width: 0.0034, color: ZONE_EDGE, dash: 0.034, duty: 0.58, alpha: 0.95, order: 4 }));
+    layerG.zones.add(g);
+    const lbl = addLabel("GNSS interference zone", new THREE.Vector3(q.x, 0.009, q.z - R), "platform", 0, -4, -0.5, -1); lbl.owner = "zones";
+    items.push({ kind: "zone", item: z, id: String(z.id), hot: "GNSS interference zone", hitR: R, pos: new THREE.Vector3(q.x, 0.009, q.z), group: g, layer: layerG.zones, vy: 0.5 - q.z,
+      text: ["GNSS interference zone", (z.vessels || []).length + " vessels, " + hhmm(z.start) + "-" + hhmm(z.end) + " UTC, penalties waived"] });
+  }
+  function linkVisual(k) {
+    const a = ll(k.from), b = ll(k.to);
+    layerG.links.add(lineMesh(arcCurve(a, b), { width: 0.0042, color: 0xff9a35, dash: 0.024, duty: 0.62, order: 9 }));
+    layerG.links.add(makeFix(k.from, false).g);
+  }
+
+  function applyLayers() {
+    const on = layerOn;
+    radar.visible = glow.visible = on.radar;
+    layerG.targets.visible = on.targets; layerG.ais.visible = on.ais; layerG.infra.visible = on.infra; layerG.zones.visible = on.zones;
+    layerG.links.visible = on.links && !storyActive;
+    for (const l of labels) if (l.owner) l.off = l.owner === "links" ? !(on.links && !storyActive) : !on[l.owner];
+    dirty = true;
   }
 
   // ---------- camera ----------
@@ -384,13 +511,26 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     v.copy(pos).project(camera);
     return { x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H, behind: v.z > 1 };
   }
+  const ray = new THREE.Raycaster(), flatY = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), hitP = new THREE.Vector3();
+  const shown = (it) => it.group.visible && (!it.layer || it.layer.visible);
   function pickAt(cx, cy) {
     let best = null, bd = 16 * 16;
     for (const it of items) {
-      if (!it.group.visible) continue;
+      if (!shown(it) || it.hitR) continue;
       const s = screenOf(it.pos); if (s.behind) continue;
       const d = (s.x - cx) ** 2 + (s.y - cy) ** 2;
       if (d < bd) { bd = d; best = it; }
+    }
+    if (!best) {                     // big areas (zones): a click anywhere inside the disc
+      ray.setFromCamera(new THREE.Vector2(cx / W * 2 - 1, 1 - cy / H * 2), camera);
+      if (ray.ray.intersectPlane(flatY, hitP)) {
+        let bz = 1e9;
+        for (const it of items) {
+          if (!it.hitR || !shown(it)) continue;
+          const d = Math.hypot(hitP.x - it.pos.x, hitP.z - it.pos.z);
+          if (d < it.hitR && it.hitR < bz) { bz = it.hitR; best = it; }
+        }
+      }
     }
     return best;
   }
@@ -426,21 +566,94 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   const rng = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
   const utcHM = (iso) => { const d = new Date(iso); return isNaN(d) ? null : d.toISOString().slice(11, 16); };
-  let pulseOn = 0;
 
-  function ribbon(curve, width) {
-    const n = curve.length, pos = [], uv = [], idx = [], cum = [0];
-    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + curve[i].distanceTo(curve[i - 1]));
-    for (let i = 0; i < n; i++) {
-      const a = curve[Math.max(0, i - 1)], b = curve[Math.min(n - 1, i + 1)];
-      const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * width / 2, nz = dx / l * width / 2;
-      pos.push(curve[i].x + nx, curve[i].y, curve[i].z + nz, curve[i].x - nx, curve[i].y, curve[i].z - nz);
-      uv.push(cum[i] / cum[n - 1], 0, cum[i] / cum[n - 1], 1);
-      if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+  // Visuals of the step kinds beyond the first four. Each pushes { idx, update(index, tt, phase) } onto sb.vis.
+  const HANDLED = new Set(["pass", "verdict", "ais_gap", "sar_gap_confirmation"]);
+  const targetItem = (id) => items.find((x) => x.kind === "target" && x.id === id);
+  function buildKindVisual(st, i) {
+    const d = st.data || {};
+    const vis = (update, extra) => sb.vis.push({ idx: i, update, ...extra });
+    const lblAt = (text, pos, cls, dx, dy, ax, ay) => addLabel(text, pos, cls, dx, dy, ax, ay, storyLabels);
+    const hasCase = (c) => c && cases.some((x) => x.ais_position && Math.abs(x.ais_position.lon - c[0]) < 0.01 && Math.abs(x.ais_position.lat - c[1]) < 0.01);
+    const kept = (index, v) => v || (index > i ? 1 : 0);
+    if (HANDLED.has(st.kind)) return;
+    if (st.kind === "sar_dark_target") {
+      const it = targetItem(d.targetId); if (!it) return;
+      sb.lit[it.id] = { idx: i, a: 0.2, b: 0.34 };
+      const len = d.lengthM ?? it.item.length_m;
+      const lb = lblAt(it.id + (len != null ? " · " + len + " m" : "") + " · no AIS", it.pos, "story", 0, -10, -0.5, -1);
+      lb.worldR = it.litR * 1.75;
+      vis((index, tt, ph) => { lb.a = index === i ? ph(i, 0.34, 0.5) : 0; }, { hideId: it.id });
+    } else if (st.kind === "ais_no_radar_return" && d.claim) {
+      const q = ll(d.claim), col = hasCase(d.claim) ? ORANGE : MAGENTA, R = (d.searchKm || 2) * unitsPerKm(d.claim[1]);
+      const g = new THREE.Group(); g.position.set(q.x, Y_AIS + 0.003, q.z); g.renderOrder = 9;
+      g.add(flat(squareGeo(0.0165), 0xffffff, 1, 0, 8)); g.add(flat(squareGeo(0.0108), col, 1, 0.0006, 9));
+      const rg = new THREE.Group(); rg.position.set(q.x, 0.011, q.z);
+      const wr = 0.0022 / R;
+      rg.add(flat(ringGeo(1 - wr, 1, 96), 0xf6d9b4, 0.7, 0, 3)); rg.add(flat(discGeo(1, 96), 0xf6d9b4, 0.06, -0.0004, 2));
+      storyG.add(g, rg);
+      const lb = lblAt("radar: nothing here", new THREE.Vector3(q.x, 0.011, q.z + R), "story reach", 0, 6, -0.5, 0);
+      vis((index, tt, ph) => {
+        fade(g, kept(index, ph(i, 0.05, 0.2)));
+        const k = Math.max(kept(index, ph(i, 0.2, 0.7)), 1e-4); rg.visible = k > 0.001; rg.scale.set(k * R, 1, k * R);
+        lb.a = index === i ? ph(i, 0.62, 0.78) : 0;
+      });
+    } else if (st.kind === "ais_position_contradicted" && d.claim) {
+      const qa = ll(d.claim), it = targetItem(d.targetId);
+      const qt = it ? { x: it.pos.x, z: it.pos.z } : st.frame?.[1] ? ll(st.frame[1]) : null;
+      const g = claimShape(qa); storyG.add(g);
+      const tr = (d.track || []).map(([lo, la]) => { const q = project(lo, la); return new THREE.Vector3(q.x, 0.016, q.z); });
+      let trk = null, ln = null, lb = null;
+      if (tr.length > 1) {
+        tr.push(new THREE.Vector3(qa.x, 0.016, qa.z));
+        const back = lineMesh(tr, { width: 0.0046, color: ABYSS, dash: 0.014, duty: 0.6, alpha: 0.55, order: 7, grow: 0 });
+        const top = lineMesh(tr, { width: 0.0024, color: AIS_CYAN, dash: 0.014, duty: 0.6, alpha: 0.95, order: 8, grow: 0 });
+        storyG.add(back, top); trk = [back, top];
+      }
+      if (qt) {
+        ln = lineMesh(flatLine(qa, qt), { width: 0.0048, color: 0xff9a35, dash: 0.0125, duty: 0.45, head: true, grow: 0 }); storyG.add(ln);
+        const len = it?.item.length_m;
+        const km = d.distanceKm ?? haversineKm(d.claim, st.frame?.[1] || d.claim);
+        lb = lblAt(Number(km).toFixed(1) + " km" + (len != null ? " · " + len + " m on radar" : ""), new THREE.Vector3((qa.x + qt.x) / 2, 0.02, (qa.z + qt.z) / 2), "story reach", 0, -8, -0.5, -1);
+        if (it) sb.lit[it.id] = { idx: i, a: 0.62, b: 0.8 };
+      }
+      vis((index, tt, ph) => {
+        const on = layerOn.links;
+        fade(g, kept(index, ph(i, 0, 0.12)));
+        if (trk) { const k = kept(index, ph(i, 0.08, 0.42)); for (const m of trk) { m.material.uniforms.uGrow.value = k; m.visible = on && k > 0.001; } }
+        if (ln) { const k = kept(index, ph(i, 0.42, 0.66)); ln.material.uniforms.uGrow.value = k; ln.visible = on && k > 0.001; }
+        if (lb) lb.a = index === i ? ph(i, 0.7, 0.82) : 0;
+      });
+    } else if (st.kind === "near_infrastructure" && d.claim) {
+      const fx = makeFix(d.claim, false, 0.011);
+      if (!sb.steps.some((x, j) => j < i && (x.kind === "ais_no_radar_return" || x.kind === "ais_position_contradicted"))) storyG.add(fx.g);
+      let ln = null, lb = null; const qa = ll(d.claim);
+      if (d.platform) {
+        const qp = ll(d.platform);
+        ln = lineMesh(flatLine(qa, qp, 0.022), { width: 0.0026, color: 0xd9c8f5, head: true, grow: 0 }); storyG.add(ln);
+        lb = lblAt(haversineKm(d.claim, d.platform).toFixed(1) + " km from the platform", new THREE.Vector3((qa.x + qp.x) / 2, 0.022, (qa.z + qp.z) / 2), "story reach", 0, -8, -0.5, -1);
+      }
+      vis((index, tt, ph) => {
+        fade(fx.g, kept(index, ph(i, 0.05, 0.2)));
+        if (ln) { const k = kept(index, ph(i, 0.25, 0.65)); ln.material.uniforms.uGrow.value = k; ln.visible = k > 0.001; lb.a = index === i ? ph(i, 0.6, 0.75) : 0; }
+      });
+    } else {
+      const at = st.focus || st.frame?.[0]; if (!at) return;
+      const fx = makeFix(at, true); storyG.add(fx.g);
+      const pl = { fx, speed: 0.14, on: 0 }; sb.pulsers.push(pl);
+      let ln = null, ox = null;
+      if (st.kind === "correlated_vessel" && d.other) {
+        ln = lineMesh(flatLine(ll(at), ll(d.other), 0.02), { width: 0.0032, color: 0xff9a35, dash: 0.0105, duty: 0.4, grow: 0 }); storyG.add(ln);
+        ox = makeFix(d.other, false, 0.009); storyG.add(ox.g);
+      }
+      vis((index, tt, ph) => {
+        const seen = kept(index, ph(i, 0.05, 0.2));
+        fade(fx.g, seen);
+        pl.on = index === i && !reducedMotion ? seen : 0;
+        for (const m of fx.pulses) m.visible = !!pl.on;
+        if (ln) { const k = kept(index, ph(i, 0.3, 0.7)); ln.material.uniforms.uGrow.value = k; ln.visible = layerOn.links && k > 0.001; fade(ox.g, k); }
+      });
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    return { geo: g, len: cum[n - 1] };
   }
 
   function buildStoryObjs(steps) {
@@ -448,17 +661,10 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     const gapIdx = steps.findIndex((s) => s.kind === "ais_gap"), confIdx = steps.findIndex((s) => s.kind === "sar_gap_confirmation");
     const gap = steps[gapIdx], conf = steps[confIdx], link = conf?.data?.link;
     const fixLL = link?.from || gap?.focus || null;
-    sb = { steps, gapIdx, confIdx, gap, conf, link, fixLL, fix: null, arc: null, ring: null };
+    sb = { steps, gapIdx, confIdx, gap, conf, link, fixLL, fix: null, arc: null, ring: null, vis: [], lit: {}, pulsers: [] };
     if (fixLL) {
-      const q = project(fixLL[0], fixLL[1]);
-      const fg = new THREE.Group(); fg.position.set(q.x, 0.02, q.z); fg.renderOrder = 9;
-      const R = 0.0125;
-      fg.add(flat(discGeo(R * 1.1, 40), ABYSS, 0.45, -0.0004, 8));
-      fg.add(flat(ringGeo(R * 0.58, R * 0.9, 56), 0xf08a24, 1, 0, 9));
-      fg.add(flat(ringGeo(R * 0.92, R * 1.04, 56), 0xffffff, 1, 0.0004, 10));
-      const pulses = [0, 1].map(() => { const m = flat(ringGeo(0.96, 1, 72), 0xf08a24, 0.5, -0.0006, 8); m.scale.setScalar(R); fg.add(m); return m; });
+      const fx = makeFix(fixLL), fg = fx.g, pulses = fx.pulses, R = fx.R, pos = fx.pos;
       storyG.add(fg);
-      const pos = new THREE.Vector3(q.x, 0.02, q.z);
       const lost = utcHM(gap?.data?.lostAt);
       const lblLost = lost ? addLabel("signal lost " + lost + " UTC", pos, "story", 18, -8, 0, -1, storyLabels) : null;
       let counter = null;
@@ -469,11 +675,13 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
         counter.el.append(cap, num); counter.num = num; counter.min = gap.data.silentMin;
       }
       sb.fix = { g: fg, pulses, R, lblLost, counter, pos };
+      sb.pulsers.push({ fx: sb.fix, speed: 0.3, on: 0 });
     }
+    if (conf?.data?.targetId) sb.lit[conf.data.targetId] = { idx: confIdx, a: 0.2, b: 0.34 };
+    steps.forEach((st, i) => { try { buildKindVisual(st, i); } catch (e) { console.warn("story visual", st.kind, e); } });
     if (fixLL && link) {
       const a = project(link.from[0], link.from[1]), b = project(link.to[0], link.to[1]);
-      const curve = [], N = 72, H0 = 0.075;
-      for (let i = 0; i <= N; i++) { const u = i / N; curve.push(new THREE.Vector3(a.x + (b.x - a.x) * u, 0.024 + H0 * 4 * u * (1 - u), a.z + (b.z - a.z) * u)); }
+      const N = 72, curve = arcCurve(a, b, N);
       const rb = ribbon(curve, 0.0042);
       const mat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -518,9 +726,10 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   // Pure function of (steps, index, t): every object's state is computed from these three alone.
   function showStory(steps, index = 0, tt = 1) {
     dirty = true;
+    storyActive = !!steps; applyLayers();
     if (!steps) {
       if (sb) disposeStory();
-      radarMat.uniforms.uReveal.value = 1; pulseOn = 0;
+      radarMat.uniforms.uReveal.value = 1;
       for (const it of items) { fade(it.group, 1); if (it.label) it.label.a = 1; it.setLit?.(1); }
       storyG.visible = false;
       return;
@@ -532,18 +741,17 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     const rev = index > 0 ? 1 : ease(rng(tt, 0, 0.8));
     radarMat.uniforms.uReveal.value = rev;
     const pe = rev * 1.02;
-    const litId = sb.conf?.data?.targetId;
     const phase = (idx, a, b) => (idx < 0 ? 0 : index > idx ? 1 : index === idx ? ease(rng(tt, a, b)) : 0);
-    const litK = phase(sb.confIdx, 0.2, 0.34);
+    const hid = new Set(sb.vis.filter((v) => v.hideId && v.idx === index).map((v) => v.hideId));
     for (const it of items) {
+      if (it.kind === "claim" || it.kind === "zone") continue;
       const sw = asc ? it.vy : 1 - it.vy;
       const a = rev >= 1 ? 1 : ease(rng(pe - sw, 0, 0.05));
       fade(it.group, a);
       if (it.label && it.kind === "platform") it.label.a = a;
-      if (it.setLit) { const lk = it.id === litId ? litK : 1; it.setLit(lk); it.label.a = lk * a; }
+      if (it.setLit) { const L = sb.lit[it.id], lk = L ? phase(L.idx, L.a, L.b) : 1; it.setLit(lk); it.label.a = hid.has(it.id) ? 0 : lk * a; }
     }
     const f = sb.fix;
-    pulseOn = 0;
     if (f) {
       const seen = (sb.gapIdx >= 0 && index >= sb.gapIdx) || (sb.confIdx >= 0 && index >= sb.confIdx);
       const dk = sb.gapIdx >= 0 ? phase(sb.gapIdx, 0.2, 0.32) : seen ? 1 : 0;
@@ -554,20 +762,21 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
         const n = Math.round(f.counter.min * (1 - Math.pow(1 - rng(tt, 0.38, 0.86), 3)));
         const txt = n + " min"; if (f.counter.num.textContent !== txt) { f.counter.num.textContent = txt; f.counter.w = 0; }
       }
-      if (index === sb.gapIdx && !reducedMotion) pulseOn = dk;
-      for (const m of f.pulses) m.visible = !!pulseOn;
+      sb.pulsers[0].on = index === sb.gapIdx && !reducedMotion ? dk : 0;
+      for (const m of f.pulses) m.visible = !!sb.pulsers[0].on;
     }
     if (sb.arc) {
       const g = phase(sb.confIdx, 0.3, 0.58);
-      sb.arc.mat.uniforms.uGrow.value = g; sb.arc.mat.visible = g > 0.001;
+      sb.arc.mat.uniforms.uGrow.value = g; sb.arc.mat.visible = g > 0.001 && layerOn.links;
       sb.arc.lblKm.a = phase(sb.confIdx, 0.54, 0.64);
     }
     const rg = sb.ring;
     if (rg) {
       const k = phase(sb.confIdx, 0.5, 0.9), kk = Math.max(k, 1e-4);
-      rg.g.visible = k > 0.001; rg.g.scale.set(kk * rg.Rw, 1, kk * rg.Rw);
+      rg.g.visible = k > 0.001 && layerOn.links; rg.g.scale.set(kk * rg.Rw, 1, kk * rg.Rw);
       rg.lblRing.a = phase(sb.confIdx, 0.84, 0.94);
     }
+    for (const v of sb.vis) v.update(index, tt, phase);
   }
 
   // ---------- drawing ----------
@@ -579,11 +788,11 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     const rectOf = (l, s, ox = 0, oy = 0) => ({ x0: s.x + l.dx + ox + l.ax * l.w, y0: s.y + l.dy + oy + l.ay * l.h, x1: s.x + l.dx + ox + (1 + l.ax) * l.w, y1: s.y + l.dy + oy + (1 + l.ay) * l.h });
     const put = (l, s, ox, oy) => { l.el.style.transform = `translate3d(${s.x + l.dx + ox}px, ${s.y + l.dy + oy}px, 0) translate(${l.ax * 100}%, ${l.ay * 100}%) rotate(0.02deg)`; };
     rects.length = 0;
-    const shown = hover && hover !== selected ? hover : null;
+    const shownIt = hover && hover !== selected ? hover : null;
     // marker labels first: they win every collision
     for (const l of labels) {
       if (l.place) continue;
-      const s = screenOf(l.pos), vis = l.a > 0.01 && !out(s);
+      const s = screenOf(l.pos), vis = l.a > 0.01 && !l.off && !out(s);
       if (l.worldR && vis) { const e = screenOf(v2.copy(l.pos).setX(l.pos.x + l.worldR)); l.dy = -(Math.hypot(e.x - s.x, e.y - s.y) + 7); }
       l.el.style.visibility = vis ? "visible" : "hidden";
       if (!vis) continue;
@@ -591,16 +800,17 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
       l.el.style.opacity = l.a.toFixed(3);
       put(l, s, 0, 0); rects.push(rectOf(l, s));
     }
-    hot.hidden = !shown;
-    if (shown) {
-      hot.textContent = shown.kind === "ais" ? shown.name : shown.id;
+    hot.hidden = !shownIt;
+    if (shownIt) {
+      const shown = shownIt;
+      hot.textContent = shown.hot ?? (shown.kind === "ais" ? shown.name : shown.id);
       const s = screenOf(shown.pos), w = hot.offsetWidth, h = hot.offsetHeight;
       hot.style.transform = `translate3d(${s.x}px, ${s.y - 14}px, 0) translate(-50%, -100%) rotate(0.02deg)`;
       rects.push({ x0: s.x - w / 2, y0: s.y - 14 - h, x1: s.x + w / 2, y1: s.y - 14 });
     }
     // marker symbols
     for (const it of items) {
-      if (!it.group.visible) continue;
+      if (!shown(it) || it.hitR) continue;
       const s = screenOf(it.pos); if (out(s)) continue;
       const rr = it.kind === "target" ? 15 : 9;
       rects.push({ x0: s.x - rr, y0: s.y - rr, x1: s.x + rr, y1: s.y + rr });
@@ -631,10 +841,11 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   }
   function render() {
     if (!reducedMotion && !frozen) for (const b of breathers) b.obj.scale.setScalar(1 + b.amp * Math.sin(t * 1.1 + b.phase));
-    if (pulseOn && sb?.fix) {
-      sb.fix.pulses.forEach((m, i) => {
-        const p = (t * 0.3 + i * 0.5) % 1;
-        m.scale.setScalar(sb.fix.R * (1.1 + p * 3.6)); m.material.opacity = 0.55 * Math.pow(1 - p, 1.6) * pulseOn;
+    if (sb) for (const pl of sb.pulsers) {
+      if (!pl.on) continue;
+      pl.fx.pulses.forEach((m, i) => {
+        const p = (t * pl.speed + i * 0.5) % 1;
+        m.scale.setScalar(pl.fx.R * (1.1 + p * 3.6)); m.material.opacity = 0.55 * Math.pow(1 - p, 1.6) * pl.on;
       });
     }
     renderer.render(scene, camera);
@@ -672,8 +883,56 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
       for (const f of infra?.features || []) if (f.geometry?.type === "Point") platformMarker(f);
       for (const a of layers?.ais || []) aisMarker(a);
       for (const tg of layers?.targets || []) targetMarker(tg);
-      counts = { targets: items.filter((i) => i.kind === "target").length, ais: items.filter((i) => i.kind === "ais").length, platforms: items.filter((i) => i.kind === "platform").length };
+      cases = layers?.cases || [];
+      for (const z of layers?.zones || []) zoneVisual(z);
+      for (const k of layers?.links || []) linkVisual(k);
+      for (const c of cases) caseVisual(c, layers);
+      const n = (kind) => items.filter((i) => i.kind === kind).length;
+      counts = { targets: n("target"), ais: n("ais"), platforms: n("platform"), zones: n("zone"), spoofs: n("claim"), links: (layers?.links || []).length };
       showStory(null); render();
+    },
+    setLayers(o) { Object.assign(layerOn, o || {}); applyLayers(); render(); },
+    setRadarDim(on) { radarMat.uniforms.uDim.value = on ? 0.35 : 1; dirty = true; render(); },
+    // sel = { mmsi?, targetId?, position?: [lon, lat], label? }: soft glow and a label on that vessel's marks; null clears
+    highlight(sel) {
+      for (const o of [...hiG.children]) { hiG.remove(o); disposeTree(o); }
+      for (const l of hiLabels.splice(0)) dropLabel(l);
+      if (sel) {
+        const ais = sel.mmsi != null ? items.find((x) => x.kind === "ais" && x.id === String(sel.mmsi)) : null;
+        const tgt = sel.targetId ? items.find((x) => x.kind === "target" && x.id === sel.targetId) : null;
+        const marks_ = [];
+        if (ais) marks_.push({ pos: ais.pos, r: 0.0125, col: 0x9deaff });
+        if (tgt) marks_.push({ pos: tgt.pos, r: (tgt.litR || tgt.r) * 1.35, col: 0xffffff });
+        if (!marks_.length && sel.position) { const q = project(sel.position[0], sel.position[1]); marks_.push({ pos: new THREE.Vector3(q.x, Y_AIS, q.z), r: 0.0125, col: 0xffffff }); }
+        for (const m of marks_) {
+          const g = new THREE.Group(); g.position.set(m.pos.x, 0.026, m.pos.z); g.renderOrder = 10;
+          g.add(flat(discGeo(m.r * 3.2, 48), m.col, 0.14, -0.0008, 9));
+          g.add(flat(discGeo(m.r * 2.0, 48), m.col, 0.12, -0.0004, 9));
+          g.add(flat(ringGeo(m.r * 1.55, m.r * 1.75, 56), ABYSS, 0.8, 0, 10));
+          g.add(flat(ringGeo(m.r * 1.6, m.r * 1.7, 56), m.col, 1, 0.0004, 11));
+          hiG.add(g);
+        }
+        const text = sel.label || ais?.name || (tgt && !tgt.label ? tgt.id : null);
+        if (text && marks_.length) {
+          const l = addLabel(text, marks_[0].pos, "story", 0, -26, -0.5, -1); hiLabels.push(l);
+        }
+      }
+      dirty = true; render();
+    },
+    showPin(lon, lat, label) {
+      api.clearPin();
+      const q = project(lon, lat), g = new THREE.Group(); g.position.set(q.x, Y_AIS + 0.003, q.z); g.renderOrder = 9;
+      g.add(flat(discGeo(0.0135, 40), ABYSS, 0.6, -0.0004, 8));
+      g.add(flat(ringGeo(0.0072, 0.0104, 48), 0xeaf3f6, 1, 0, 9));
+      g.add(flat(discGeo(0.003, 24), 0xeaf3f6, 1, 0.0006, 10));
+      g.add(beam(0xeaf3f6, 0.09, 0.006, 0.8));
+      pinG.add(g);
+      if (label) pinLabel = addLabel(label, new THREE.Vector3(q.x, Y_AIS, q.z), "story reach", 0, -16, -0.5, -1);
+      dirty = true; render();
+    },
+    clearPin() {
+      for (const o of [...pinG.children]) { pinG.remove(o); disposeTree(o); }
+      dropLabel(pinLabel); pinLabel = null; dirty = true;
     },
     showStory,
     flyTo, resetView() { flyTo("overview"); },
