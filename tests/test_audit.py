@@ -151,3 +151,36 @@ def test_html_report(tmp_path):
     assert "DEMO SCENARIO" in page and "data:image/png;base64," in page and "@media print" in page
     assert "Present in 3 processed Sentinel-1 passes (by AIS, on radar or silent at the pass); on radar in 1; AIS silent at 2" in page
     assert ev.DISCLAIMER in page and "OpenStreetMap" in page and "Planetary Computer" in page
+
+
+def _waived_report(tmp_path, n_jumps, penalties):
+    _tree(tmp_path)
+    r = build_report("varna", IMO, now=NOW, root=tmp_path)
+    jump = {"type": "position_jump", "injected": False, "timestamp_utc": "2026-11-23T03:04:00Z", "weight": 0,
+            "waived": True, "waived_by_zone": "gnss:1", "last_position": [43.2, 28.1], "target": None,
+            "explanation": "Position jumped <b>far</b>"}
+    r["signals"] = r["signals"] + [dict(jump) for _ in range(n_jumps)]
+    r["gnss_interference_context"] = {"transited_jamming_zone": True, "false_positive_penalties_waived": penalties}
+    return render_report_html(r, root=tmp_path)
+
+
+def test_html_waived_count_matches_struck_rows(tmp_path):
+    page = _waived_report(tmp_path, 2, 1)
+    assert page.count("<tr class='waived'>") == 2
+    assert "1 penalty waived (position jump), covering 2 signals struck through below" in page
+    assert "penalty(ies)" not in page
+    assert "<b>far</b>" not in page and "&lt;b&gt;far&lt;/b&gt;" in page      # still escaped
+
+
+def test_html_waived_plurals(tmp_path):
+    page = _waived_report(tmp_path, 1, 2)
+    assert "2 penalties waived (position jump), covering 1 signal struck through below" in page
+
+
+def test_html_nav_favicon_and_print(tmp_path):
+    _tree(tmp_path)
+    page = render_report_html(build_report("varna", IMO, now=NOW, root=tmp_path), root=tmp_path)
+    assert '<a href="../../">&larr; ShadowAudit</a>' in page and '<a href="../../app.html">Open the map</a>' in page
+    assert page.index('class="nav"') < page.index("<h1>")
+    assert '<link rel="icon" href="data:image/svg+xml,' in page and "%232fc79f" in page
+    assert ".nav{display:none}" in page.split("@media print", 1)[1]

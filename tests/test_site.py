@@ -38,3 +38,15 @@ def test_export_matches_detections(out):
     assert (out / "vessels.json").exists()
     passes_sorted = [x["acquired"] for x in passes]
     assert passes_sorted == sorted(passes_sorted, reverse=True)
+
+
+def test_remove_stale_reports(tmp_path):
+    for name in ("9000016.html", "9000016.json", "9009995.html", "9009995.json", "notes.html", "123.json",
+                 "9000016.png"):
+        (tmp_path / name).write_text("x")
+    (tmp_path / "9000028.html").mkdir()                     # a folder with a report-like name is left alone
+    removed = site.remove_stale_reports(tmp_path, {"9009995"})
+    assert removed == ["9000016.html", "9000016.json"]
+    left = sorted(p.name for p in tmp_path.iterdir())
+    assert left == ["123.json", "9000016.png", "9000028.html", "9009995.html", "9009995.json", "notes.html"]
+    assert site.remove_stale_reports(tmp_path / "missing", set()) == []

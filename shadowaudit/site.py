@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -236,12 +237,30 @@ def _export_vessels(area_key: str, out: Path, root: Path) -> int:
         try:
             rep = audit.build_report(area_key, imo, days=90, root=root)
             (out / "vessels" / f"{imo}.json").write_text(json.dumps(rep, separators=(",", ":"), default=str))
-            (out / "vessels" / f"{imo}.html").write_text(report_html.render_report_html(rep), encoding="utf-8")
+            (out / "vessels" / f"{imo}.html").write_text(report_html.render_report_html(rep, root=root),
+                                                         encoding="utf-8")
             done.append(v if isinstance(v, dict) else {"imo": imo})
         except Exception as e:
             print(f"vessel {imo} skipped: {type(e).__name__}: {e}")
     (out / "vessels.json").write_text(json.dumps(done, separators=(",", ":"), default=str))
+    remove_stale_reports(out / "vessels", {str(v["imo"]) for v in done})
     return len(done)
+
+
+REPORT_FILE = re.compile(r"^\d{7}\.(html|json)$")
+
+
+def remove_stale_reports(folder: Path, keep: set[str]) -> list[str]:
+    """Delete <imo>.html / <imo>.json report files in `folder` whose IMO is not in `keep`, so the site
+    does not keep serving reports of vessels that are no longer listed. Touches nothing else."""
+    removed = []
+    if not folder.is_dir():
+        return removed
+    for f in sorted(folder.iterdir()):
+        if f.is_file() and REPORT_FILE.match(f.name) and f.stem not in keep:
+            f.unlink()
+            removed.append(f.name)
+    return removed
 
 
 def main(argv=None):

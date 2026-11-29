@@ -10,7 +10,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-TIER_COLOUR = {"critical": "#b3261e", "high": "#d4570a", "medium": "#b58a00", "low": "#3b7d3b"}
+# Same favicon as the rest of the site (teal ring with a check).
+FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' "
+           "cy='16' r='12' fill='none' stroke='%232fc79f' stroke-width='3'/%3E%3Cpath d='M10.5 16.5l4 4 7.5-8.5' "
+           "fill='none' stroke='%232fc79f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+
+# Reports live at demo/vessels/<imo>.html, two levels below the site root.
+NAV = '<p class="nav"><a href="../../">&larr; ShadowAudit</a> &middot; <a href="../../app.html">Open the map</a></p>'
+
+TIER_COLOUR = {"critical": "#b3261e", "high": "#b34700", "medium": "#8a6900", "low": "#3b7d3b"}
 
 CSS = """
 *{box-sizing:border-box}
@@ -32,9 +40,11 @@ figcaption{font-size:11px;color:#51606f;word-break:break-all}
 .disc{margin-top:28px;padding:10px 12px;background:#eef1f5;border-left:4px solid #1b2430;font-size:13px}
 .credits{margin-top:14px;font-size:11px;color:#51606f}
 .muted{color:#51606f}
-tr.waived td{color:#8a94a0;background:#f6f7f9}tr.waived td.what,tr.waived td.pts{text-decoration:line-through}
+tr.waived td{color:#666f7b;background:#f6f7f9}tr.waived td.what,tr.waived td.pts{text-decoration:line-through}
 .waive-note{color:#5b3fa0;font-weight:600}
-@media print{body{background:#fff} main{border:0;margin:0;padding:0;max-width:none}
+.nav{margin:0 0 18px;font-size:13px} .nav a{color:#1b5e8a;text-decoration:none;font-weight:600}
+.nav a:hover,.nav a:focus-visible{text-decoration:underline}
+@media print{body{background:#fff} .nav{display:none} main{border:0;margin:0;padding:0;max-width:none}
   h2,table,figure{break-inside:avoid} tr{break-inside:avoid} .badge,.tier,th{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 """
 
@@ -50,6 +60,10 @@ def _chip_uri(chip: dict, root: Path) -> str | None:
 def _pos(s: dict) -> str:
     p = s.get("location") or s.get("last_position")
     return f"{p[0]:.4f}, {p[1]:.4f}" if p else ""
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
 
 
 def render_report_html(report: dict, root: Path = ROOT) -> str:
@@ -88,9 +102,16 @@ def render_report_html(report: dict, root: Path = ROOT) -> str:
     gc = report.get("gnss_interference_context") or {}
     gnss = ""
     if gc.get("transited_jamming_zone"):
+        # A penalty is one indicator type waived in one zone (audit._interference_context): a type
+        # scores once however often it repeats, so 2 struck-through position jumps can be 1 penalty.
+        waived = [s for s in report["signals"] if s.get("waived")]
+        kinds = ", ".join(dict.fromkeys(s["type"].replace("_", " ") for s in waived))
         gnss = ("<p class='waive-note'>GNSS interference: this vessel's position anomalies fell inside a zone where "
-                f"several vessels showed the same anomaly. {gc.get('false_positive_penalties_waived', 0)} penalty(ies) "
-                "waived (struck through below).</p>")
+                "several vessels showed the same anomaly. "
+                f"{_plural(int(gc.get('false_positive_penalties_waived', 0)), 'penalty', 'penalties')} waived"
+                f"{' (' + e(kinds) + ')' if kinds else ''}, covering "
+                f"{_plural(len(waived), 'signal', 'signals')} struck through below; "
+                "each indicator type counts once however often it repeats.</p>")
 
     prow = "".join(
         f"<tr><td>{e(p['acquired'] or '')}</td><td>{'yes' if p['seen_by_ais'] else 'no'}</td>"
@@ -109,8 +130,10 @@ def render_report_html(report: dict, root: Path = ROOT) -> str:
 
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vessel report - {e(name)} - IMO {e(report['imo'])}</title><style>{CSS}</style></head>
+<title>Vessel report - {e(name)} - IMO {e(report['imo'])}</title>
+<link rel="icon" href="{FAVICON}"><style>{CSS}</style></head>
 <body><main>
+{NAV}
 <h1>{e(name)}</h1>
 <p class="sub">IMO {e(report['imo'])} &middot; MMSI {e(str(report['mmsi']))} &middot;
 Audit window {e(w['from'])} to {e(w['to'])} ({report['audit_window_days']} days)</p>
