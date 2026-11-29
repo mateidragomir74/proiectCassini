@@ -10,7 +10,7 @@ Materialele care susțin pitch-ul, toate din surse publice verificabile sau din 
    ESA, studiul GFW din Nature 2024 (detecție de peste 90% pentru nave ≥ 50 m), validare independentă și
    limitele, spuse deschis.
 3. [03_dovada_noastra_varna.md](03_dovada_noastra_varna.md): **pipeline-ul nostru pe o scenă reală** peste
-   Varna (24 nov 2026): 15 nave detectate, cu imagini în [img/](img/), plus când trece următorul satelit.
+   Varna (24 nov 2026): 14 nave detectate (plus o platformă de gaz), cu imagini în [img/](img/), plus când trece următorul satelit.
 
 Reguli pentru tot folderul (vezi `AGENTS.md`, secțiunea 4):
 - Pitch-ul spune doar ce susține [`research/`](../research/). Orice cifră nouă intră întâi acolo, cu sursă și marcaj.

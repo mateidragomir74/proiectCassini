@@ -5,10 +5,14 @@
 <script>document.documentElement.classList.add("js");window.radarFallbackTimer=setTimeout(function(){document.documentElement.classList.add("radar-fallback")},8000);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShadowAudit · Radar-checked vessel history</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%232fc79f' stroke-width='3'/%3E%3Cpath d='M10.5 16.5l4 4 7.5-8.5' fill='none' stroke='%232fc79f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="canonical" href="https://cassini.andreidobrin.com/">
+<meta property="og:title" content="ShadowAudit · Radar-checked vessel history">
+<meta property="og:description" content="ShadowAudit checks what a ship says on AIS against what Copernicus Sentinel-1 radar actually saw. Know before you finance, insure or berth it.">
 <meta name="description" content="ShadowAudit checks what a ship says on AIS against what Copernicus Sentinel-1 radar actually saw. Know before you finance, insure or berth it.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="modulepreload" href="landing-radar.js?v=20261129c">
+<link rel="modulepreload" href="landing-radar.js?v=20261129d">
 <link rel="modulepreload" href="vendor/three.module.min.js?v=0.170.0">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -137,6 +141,8 @@ img{display:block;max-width:100%}
 .hud i{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid var(--sea);vertical-align:-1px;margin-right:.3rem}
 .hud i.y{border-color:var(--sun)}
 .hud i.b{border-color:var(--ocean-soft);border-radius:2px}
+.hud em{font-style:normal}
+.hud .sh{display:none}
 .hud .badge{margin-left:auto;color:#1a1400;background:var(--sun);border-radius:4px;padding:.1rem .45rem;font-weight:700}
 .hud-top{
   position:absolute;z-index:3;top:.8rem;left:.8rem;font:500 .72rem/1.4 var(--mono);
@@ -160,6 +166,7 @@ img{display:block;max-width:100%}
 .count-sub{font-size:.82rem;color:var(--muted);margin:.35rem 0 0}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 .stats div{font-size:.78rem;color:var(--muted)}
+.stats small{display:block;font-size:.68rem;opacity:.85}
 .stats b{display:block;font:600 1.15rem/1.2 var(--mono);color:var(--text);white-space:nowrap}
 
 /* ---------- below the screen ---------- */
@@ -236,8 +243,13 @@ footer.foot p{margin:.3rem 0}
   .nav .btn{margin-left:auto}
   .cinema,.story,.urgency,.stack{grid-template-columns:1fr}
   .tag{display:none}
-  .hud{left:.5rem;right:auto;bottom:.5rem;padding:.3rem .5rem}
-  .hud span:not(.badge){display:none}
+  /* legend: one compact line under the figure, short labels */
+  .screen{margin-bottom:3rem}   /* room for the legend below */
+  .hud{left:0;right:0;top:100%;bottom:auto;margin-top:.5rem;padding:0;background:none;backdrop-filter:none;
+    gap:.25rem .8rem;font-size:.64rem}
+  .hud .lg{display:none}
+  .hud .sh{display:inline}
+  .hud .badge{margin-left:0;font-size:.6rem}
   .hud-top{top:.5rem;left:.5rem;font-size:.66rem}
 }
 @media (max-width:480px){.proof{grid-template-columns:1fr}}
@@ -249,7 +261,7 @@ footer.foot p{margin:.3rem 0}
 }
 
 /* ---------- 3D radar (landing-radar.js) ---------- */
-.radar-gl{position:absolute;left:-14%;top:-12%;width:128%;height:124%;z-index:0;cursor:grab;touch-action:pan-y;
+.radar-gl{position:absolute;left:-14%;top:-12%;width:128%;height:124%;z-index:0;cursor:grab;touch-action:pan-y pinch-zoom;
   opacity:0;transition:opacity .45s ease-out}
 .screen.gl .radar-gl{opacity:1}
 .screen:not(.gl) .radar-gl{pointer-events:none}
@@ -282,6 +294,7 @@ html.js .screen.gl::before{opacity:0}
 .hint{display:none;position:absolute;z-index:3;top:.8rem;right:.8rem;font:500 .7rem/1.4 var(--mono);color:var(--muted);
   background:rgba(3,18,26,.6);border-radius:6px;padding:.35rem .6rem;backdrop-filter:blur(6px)}
 @media (pointer:fine){.screen.gl .hint{display:block}}
+@media (max-width:900px){.screen.gl .hint{display:none}}
 </style>
 </head>
 <body>
@@ -348,9 +361,9 @@ html.js .screen.gl::before{opacity:0}
     <div class="hint" aria-hidden="true">Drag to tilt · hover a target · double-click to reset</div>
     <div class="hud-top"><b>S1C</b> · 24 Nov 2026 · 15:59 UTC · Varna</div>
     <figcaption class="hud" id="screen-cap">
-      <span><i></i>AIS matches radar</span>
-      <span><i class="y"></i>Radar return, AIS silent</span>
-      <span><i class="b"></i>Fixed structure (gas platform)</span>
+      <span><i></i><em class="lg">AIS matches radar</em><em class="sh">AIS match</em></span>
+      <span><i class="y"></i><em class="lg">Radar return, AIS silent</em><em class="sh">No AIS</em></span>
+      <span><i class="b"></i><em class="lg">Fixed structure (gas platform)</em><em class="sh">Gas platform</em></span>
       <span class="badge">REAL RADAR · SIMULATED AIS</span>
     </figcaption>
   </figure>
@@ -374,9 +387,9 @@ html.js .screen.gl::before{opacity:0}
     <div class="card">
       <h2>This pass</h2>
       <div class="stats">
-        <div><b>15</b>ship-sized targets</div>
+        <div><b>14</b>ship-sized targets<small>+ 1 gas platform</small></div>
         <div><b>~80–215 m</b>estimated length</div>
-        <div><b>250 km</b>radar swath</div>
+        <div><b>250 km</b>IW swath<small>(83 × 64 km shown)</small></div>
         <div><b>€0</b>data cost</div>
       </div>
     </div>
@@ -503,7 +516,7 @@ html.js .screen.gl::before{opacity:0}
   <div class="wrap">
     <span class="eyebrow">Your turn</span>
     <h2 style="font-size:clamp(1.8rem,3vw,2.8rem);line-height:1.1;letter-spacing:-.02em;margin:.8rem auto 1rem">Look up a ship before you sign for it.</h2>
-    <p class="lead">Open the demo, pick a pass, and follow SYNTH TANKER 99: it shows up on four real radar passes off Varna and goes silent on AIS before two of them.</p>
+    <p class="lead">Open the demo, pick a pass, and follow SYNTH TANKER 99: it is in the area for four real radar passes off Varna; before two of them its AIS goes silent while an unidentified radar target appears within reach.</p>
     <div class="ctas">
       <a class="btn btn-sun" href="app.html">Open the live map <span class="arr" aria-hidden="true">→</span></a>
       <a class="btn btn-ghost" href="demo/vessels/9009995.html">Read the vessel report <span class="arr" aria-hidden="true">→</span></a>
@@ -519,9 +532,9 @@ html.js .screen.gl::before{opacity:0}
   </div>
 </footer>
 
-<script type="module" src="landing-radar.js?v=20261129c" onerror="document.documentElement.classList.add('radar-fallback')"></script>
+<script type="module" src="landing-radar.js?v=20261129d" onerror="document.documentElement.classList.add('radar-fallback')"></script>
 <script>
-// Estimated Sentinel-1 passes over Varna (pitch/03_dovada_noastra_varna.md; confirm with detect_pass --list)
+// Estimated Sentinel-1 passes over Varna (pitch/03_dovada_noastra_varna.md)
 const PASSES = [
   ["2026-11-29T04:13:00Z","Sentinel-1D, descending"],
   ["2026-11-30T15:59:00Z","Sentinel-1D, ascending"],
@@ -534,7 +547,7 @@ const pad = n => String(n).padStart(2,"0");
 function tick(){
   const now = Date.now();
   const next = PASSES.find(([t]) => Date.parse(t) > now);
-  if(!next){ c1.textContent = c2.textContent = "Check schedule"; sub.textContent = "Estimates ran out; run detect_pass --list."; return; }
+  if(!next){ c1.textContent = c2.textContent = "See schedule"; sub.innerHTML = 'Next pass: <a href="https://sentinels.copernicus.eu/web/sentinel/copernicus/sentinel-1/acquisition-plans" rel="noopener">see the Sentinel-1 schedule</a>'; return; }
   let s = Math.floor((Date.parse(next[0]) - now)/1000);
   const d = Math.floor(s/86400); s%=86400;
   const txt = (d ? d+"d " : "") + pad(Math.floor(s/3600))+":"+pad(Math.floor(s%3600/60))+":"+pad(s%60);

@@ -33,7 +33,8 @@ async function init() {
   // decode() can stall while the page is not rendering (background tab), so do not wait on it for long
   await Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 300))]);
 
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
+  let reduced = motionQuery.matches;
   const W = 1800 / 1383;                     // plane width; height is 1
   const P = (x, y, z = 0) => new THREE.Vector3((x / 100 - 0.5) * W, 0.5 - y / 100, z);
 
@@ -61,7 +62,8 @@ async function init() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const canvas = renderer.domElement;
   canvas.className = "radar-gl";
-  canvas.setAttribute("aria-hidden", "true");
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", `${img.alt ? img.alt.replace(/[.\s]+$/, "") + ". " : ""}T005, 215 m, AIS silent 95 min before the pass`);
   screen.prepend(canvas);
 
   const scene = new THREE.Scene();
@@ -192,6 +194,7 @@ async function init() {
   function fit() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     const fx = screen.clientWidth / w, fy = screen.clientHeight / h;   // .screen area inside the bleeding canvas
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
@@ -215,6 +218,7 @@ async function init() {
     if (typeof kick === "function") kick();
   }
 
+  let lastPointerType = "mouse";
   let drag = null, dirty = true, hovered = null;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function pick(e) {
@@ -235,6 +239,7 @@ async function init() {
     canvas.style.cursor = cls === "suspect" ? "pointer" : "grab";
   }
   canvas.addEventListener("pointerdown", e => {
+    lastPointerType = e.pointerType;
     if (e.pointerType === "touch") return;
     drag = { x: e.clientX, y: e.clientY, yaw: tYaw, pitch: tPitch, moved: false };
     canvas.setPointerCapture(e.pointerId);
@@ -267,7 +272,8 @@ async function init() {
     else if (obj) showTip(obj, e);
   }
   // touch: a tap shows the tooltip (or opens the report); swipes scroll the page as usual
-  canvas.addEventListener("click", e => { if (e.pointerType === "touch" || e.detail === 0) click(e); });
+  // (older WebKit fires a plain MouseEvent for click, so use the type recorded at pointerdown)
+  canvas.addEventListener("click", e => { if (lastPointerType === "touch") click(e); });
   canvas.addEventListener("dblclick", () => { tYaw = 0; tPitch = REST_PITCH; dirty = true; kick(); });
 
   // ---------- loop (paused off-screen and in background tabs) ----------
@@ -337,6 +343,10 @@ async function init() {
   clearTimeout(window.radarFallbackTimer);
   screen.classList.add("gl");
   kick();
-  // reduced motion: re-render on drag/resize only
-  if (reduced) canvas.addEventListener("pointermove", () => drag && kick());
+  // reduced motion: re-render on drag/resize only; follow the OS setting live
+  canvas.addEventListener("pointermove", () => { if (reduced && drag) kick(); });
+  motionQuery.addEventListener("change", () => { reduced = motionQuery.matches; dirty = true; kick(); });
+  // moving the window to another screen or zooming changes devicePixelRatio without resizing .screen
+  const watchDpr = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener("change", () => { fit(); watchDpr(); }, { once: true });
+  watchDpr();
 }

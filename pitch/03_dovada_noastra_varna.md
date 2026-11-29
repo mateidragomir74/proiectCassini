@@ -8,7 +8,7 @@ Rulat pe 2026-11-28 cu `python -m shadowaudit.detect_pass --scene <ID>`, cu codu
 | Scena | `S1C_IW_GRDH_1SDV_20261124T155932_20261124T155957_010481_014F2A` |
 | Satelit, ora | Sentinel-1C, 24 nov 2026, 15:59 UTC (17:59 ora României), orbită ascendentă |
 | Zona | Varna, de la Kaliakra până la sud de Varna; 100% din mare acoperită |
-| Rezultat | **15 ținte** de mărimea unei nave, cu lungimi estimate între ~80 și ~215 m |
+| Rezultat | **14 ținte** de mărimea unei nave (plus o platformă de gaz fixă; 15 ținte radar în total), cu lungimi estimate între ~80 și ~215 m |
 | Sursa datelor | Microsoft Planetary Computer (Copernicus Sentinel-1, gratuit). Oricine poate verifica scena după ID |
 
 ## Imagini

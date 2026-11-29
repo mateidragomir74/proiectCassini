@@ -37,8 +37,8 @@ Work in progress. What runs today:
   links, alerts) and the vessel lookup. `public/` is what the team server serves.
 
 The demo (`python -m shadowaudit.build_demo`) uses four real Sentinel-1 passes over Varna with
-**synthetic AIS**; the page says so on every pass. One invented vessel, SYNTH TANKER 99, recurs on all
-four passes and switches its AIS off before two of them.
+**synthetic AIS**; the page says so on every pass. One invented vessel, SYNTH TANKER 99, is in the area for
+all four passes (on radar in two); before the other two its AIS goes silent while an unidentified radar target appears within reach.
 
 ## Run
 
