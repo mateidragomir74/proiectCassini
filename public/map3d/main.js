@@ -130,7 +130,7 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
     for (const k of ["legend", "tools", "bar"]) ui[k].remove();
     const n = el("div", "m3d-nogl"); n.setAttribute("role", "alert");
     n.append(document.createTextNode("This view needs WebGL. "));
-    const a = el("a", null, "Open the classic map."); a.href = "app.html"; n.append(a);
+    const a = el("a", null, "Open the classic map."); a.href = "classic.html"; n.append(a);
     host.append(n);
     problems.push("The 3D view needs WebGL. The alerts and the vessel lookup still work.");
   }
