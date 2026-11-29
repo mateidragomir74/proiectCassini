@@ -1,0 +1,69 @@
+// Story steps from an alert, and the playback clock. No three.js, no browser APIs.
+import { reachKm } from "./data.js";
+
+const ORDER = ["ais_gap", "loitering", "ais_no_radar_return", "sar_gap_confirmation", "sar_dark_target", "correlated_vessel"];
+
+export function buildStory(pass, layers, alert) {
+  const link = (layers.links || []).find((l) => l.mmsi === alert.mmsi);
+  const acq = String(pass.acquired || "");
+  const steps = [{
+    kind: "pass",
+    caption: `Sentinel-1 pass · ${acq.slice(0, 10)} ${acq.slice(11, 16)} UTC · ${pass.counts.targets} radar targets`,
+    points: 0, scoreAfter: 0, focus: null, frame: [], data: { orbit: pass.orbit },
+  }];
+  const factors = alert.factors || [];
+  const rank = (f) => { const i = ORDER.indexOf(f.type); return i < 0 ? ORDER.length : i; };
+  const sorted = factors.map((f, i) => [f, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]);
+  let sum = 0;
+  for (const f of sorted) {
+    const points = f.points || 0;
+    sum += points;
+    const step = {
+      kind: ORDER.includes(f.type) ? f.type : "other",
+      caption: f.why || String(f.type).replace(/_/g, " "),
+      points, scoreAfter: sum, focus: null, frame: [], data: {},
+    };
+    if (f.type === "ais_gap") {
+      step.focus = link ? link.from : [alert.lon, alert.lat];
+      step.data = { lostAt: alert.first_time, silentMin: link?.silent_min ?? null };
+    } else if (f.type === "sar_gap_confirmation") {
+      step.frame = link ? [link.from, link.to] : [];
+      step.data = { link, targetId: link?.target, reachKm: reachKm(f.why) };
+    }
+    steps.push(step);
+  }
+  steps.push({
+    kind: "verdict",
+    caption: `Score ${alert.score} · ${String(alert.level).toUpperCase()}`,
+    points: 0, scoreAfter: alert.score, focus: null, frame: [], data: {},
+  });
+  return steps;
+}
+
+export class StoryPlayer {
+  constructor(steps, { stepMs = 3500, onStep = () => {} } = {}) {
+    this.steps = steps; this.stepMs = stepMs; this.onStep = onStep;
+    this.index = 0; this.t = 0; this.playing = false; this._announced = false;
+  }
+  _go(i) {
+    this.index = Math.max(0, Math.min(this.steps.length - 1, i));
+    this.t = 0; this._announced = true;
+    this.onStep(this.index, this.steps[this.index]);
+  }
+  play() {
+    if (!this._announced) this._go(this.index);
+    this.playing = true;
+  }
+  pause() { this.playing = false; }
+  next() { this._go(this.index + 1); }
+  prev() { this._go(this.index - 1); }
+  goto(i) { this._go(i); }
+  replay() { this._go(0); this.playing = true; }
+  tick(dtMs) {
+    if (!this.playing) return;
+    this.t += dtMs / this.stepMs;
+    if (this.t < 1) return;
+    if (this.index < this.steps.length - 1) this._go(this.index + 1);
+    else { this.t = 1; this.playing = false; }
+  }
+}
