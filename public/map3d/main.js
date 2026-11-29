@@ -1,9 +1,8 @@
 // Wiring for the 3D audit page. mountMap3d() owns loading, the scene, the legend, the story bar and the notices inside `host`;
 // fillShell() is the harness helper that fills the header and the alert card from the same loaded data.
-import { listPasses, getLayers, getGround, getJSON, DEMO, getPbVessels, mergePbIntoLayers, listAllAlerts, alertTitle, listVessels, getVessel, pickPassForVessel } from "./data.js?v=20261129d";
-import { createScene, loadTexture } from "./scene.js?v=20261129d";
-import { buildStory, StoryPlayer } from "./story.js?v=20261129d";
-import { createPanel, el } from "./panel.js?v=20261129d";
+import { listPasses, getLayers, getGround, getJSON, DEMO, getPbVessels, mergePbIntoLayers, listAllAlerts, alertTitle, listVessels, getVessel, pickPassForVessel } from "./data.js?v=20261129e";
+import { buildStory, StoryPlayer } from "./story.js?v=20261129e";
+import { createPanel, el } from "./panel.js?v=20261129e";
 
 const LEGEND = [
   ["radar", "Radar image", "#6b7c90"], ["targets", "Radar targets", "#2fbf62"], ["ais", "AIS positions", "#3cc8e8"],
@@ -99,6 +98,9 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
   // ----- data: passes, layers of every pass, the database cases -----
   // one retry for every data file: a request that lands during a deploy can fail once
   const retry = (fn) => fn().catch(() => new Promise((r) => setTimeout(r, 900)).then(fn));
+  // scene.js pulls in three.js: load it on the side, so a blocked or broken copy only turns the 3D view off
+  let sceneMod = null, sceneErr = null;
+  const sceneLoad = fail === "gl" ? Promise.resolve() : import("./scene.js?v=20261129e").then((m) => { sceneMod = m; }, (e) => { sceneErr = e; });
   const [allPasses, index, infra, pbCases] = await Promise.all([retry(listPasses), retry(() => getJSON("vessels.json")).catch(() => []), retry(() => getJSON("infrastructure.geojson")).catch(() => null), getPbVessels()]);
   const pbOk = pbCases.length > 0;
   const layersByScene = {};
@@ -119,7 +121,8 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
   if (missing.length) problems.push(missing.length + " radar pass" + (missing.length > 1 ? "es" : "") + " could not be loaded. Reload the page to try again.");
 
   const ground = fail === "ground" ? null : await getGround().catch(() => null);
-  const tex = (url, o) => loadTexture(url, o).catch(() => null);
+  await sceneLoad;
+  const tex = (url, o) => (sceneMod ? sceneMod.loadTexture(url, o) : Promise.reject(new Error("no scene"))).catch(() => null);
   const [groundTex, maskTex] = ground
     ? await Promise.all([tex(DEMO + "ground/" + ground.image), tex(DEMO + "ground/" + ground.mask, { linear: true })])
     : [null, null];
@@ -131,22 +134,33 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
     return radarCache.get(p.scene);
   };
 
-  let scene = null;
-  try {
-    scene = createScene(host, { ground: groundTex ? ground : null, groundTexture: groundTex, maskTexture: maskTex, reducedMotion: reduced, failGl: fail === "gl" });
-  } catch (err) {
+  let scene = null, panel = null;
+  const flush = () => { out.notice = problems.join(" "); if (panel) panel.setNotice(out.notice); onNotice(out.notice); };
+  // any WebGL failure (context, texture upload, first render) ends here: drop the 3D parts, keep the panel working
+  function noGl(err) {
     console.warn("3D view off:", err);
+    const had = scene; scene = null; out.scene = null;
+    try { had && had.dispose(); } catch { /* already broken */ }
+    host.querySelectorAll(".m3d-canvas, .m3d-labels, .m3d-nogl").forEach((n) => n.remove());
     for (const k of ["legend", "tools", "bar"]) ui[k].remove();
     const n = el("div", "m3d-nogl"); n.setAttribute("role", "alert");
     n.append(document.createTextNode("This view needs WebGL. "));
     const a = el("a", null, "Open the classic map."); a.href = "classic.html"; n.append(a);
     host.append(n);
     problems.push("The 3D view needs WebGL. The alerts and the vessel lookup still work.");
+    flush();
   }
+  try {
+    if (!sceneMod) throw sceneErr || new Error("WebGL disabled by ?fail=gl");
+    scene = sceneMod.createScene(host, { ground: groundTex ? ground : null, groundTexture: groundTex, maskTexture: maskTex, reducedMotion: reduced, failGl: fail === "gl", onError: noGl });
+  } catch (err) { noGl(err); }
   out.scene = scene;
-  const sc = (name, ...args) => scene && typeof scene[name] === "function" ? scene[name](...args) : undefined;
+  const sc = (name, ...args) => {
+    if (!scene || typeof scene[name] !== "function") return undefined;
+    try { return scene[name](...args); } catch (err) { noGl(err); return undefined; }
+  };
 
-  const panel = createPanel(panelHost, {
+  panel = createPanel(panelHost, {
     onSelectAlert: (e) => showPass(e.pass.scene, e),
     onSelectVessel: (v) => selectVessel(v),
     onSignal: (s, v, d) => onSignal(s, v, d),
@@ -154,7 +168,6 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
   });
   out.panel = panel;
   panel.setAlerts(entries); panel.setVessels(vessels);
-  const flush = () => { out.notice = problems.join(" "); panel.setNotice(out.notice); onNotice(out.notice); };
   flush();
 
   // ----- layer switches -----
@@ -172,14 +185,14 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
   const syncInsets = () => {
     if (!scene) return;
     const h = host.getBoundingClientRect(), l = ui.legend.getBoundingClientRect(), tl = ui.tools.getBoundingClientRect(), b = ui.bar.getBoundingClientRect();
-    scene.setInsets({
+    sc("setInsets", {
       top: Math.max(l.bottom, tl.bottom) - h.top + 12,
       bottom: ui.bar.hidden ? 20 : h.bottom - b.top + 12,
       side: 20,
     });
   };
   if (scene) {
-    ui.reset.addEventListener("click", () => scene.resetView());
+    ui.reset.addEventListener("click", () => sc("resetView"));
     new ResizeObserver(syncInsets).observe(host);
     new ResizeObserver(syncInsets).observe(ui.bar);
   }
@@ -229,8 +242,8 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
   ui.replay.addEventListener("click", () => { story?.player.replay(); sync(0); });
   out.replay = () => { story?.player.replay(); sync(0); };
   if (scene) {
-    scene.onFrame((dt) => { if (story) { story.player.tick(dt); sync(dt); } });
-    scene.onUserCamera(() => { story?.player.pause(); sync(0); });
+    sc("onFrame", (dt) => { if (story) { story.player.tick(dt); sync(dt); } });
+    sc("onUserCamera", () => { story?.player.pause(); sync(0); });
   }
   out.renderNow = () => { sync(0); sc("render"); };
   out.jump = (i, t = 1) => {
@@ -272,7 +285,7 @@ export async function mountMap3d(host, { motion, fail = "", onNotice = () => {},
     if (!radar && fail !== "radar" && !problems.some((p) => p.startsWith("The radar"))) { problems.push("The radar image failed to load; markers are shown without it."); flush(); }
     out.cur = { scene: sceneId, pass, layers, entry };
     if (scene) {
-      scene.setPass(pass, layers, infra, radar);
+      sc("setPass", pass, layers, infra, radar);
       sc("setLayers", { ...layerState }); sc("setRadarDim", false); sc("clearPin"); sc("highlight", null);
     }
     $("#mode-badge").textContent = pass.mode_label;

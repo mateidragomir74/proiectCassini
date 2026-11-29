@@ -12,8 +12,8 @@
 <!-- the import map must come before any module load or preload: Firefox ignores a map that arrives later -->
 <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js?v=0.170.0" } }</script>
 <link rel="modulepreload" href="vendor/three.module.min.js?v=0.170.0">
-<link rel="stylesheet" href="map3d.css?v=20261129d">
-<link rel="stylesheet" href="map3d/panel.css?v=20261129d">
+<link rel="stylesheet" href="map3d.css?v=20261129e">
+<link rel="stylesheet" href="map3d/panel.css?v=20261129e">
 </head>
 <body>
 <h1 class="sr-only">ShadowAudit 3D audit view</h1>
@@ -45,16 +45,23 @@
   const motion = q.get("motion") === "reduce" ? "reduce" : "";
   const host = document.getElementById("scene");
   try {
-    const { mountMap3d } = await import("./map3d/main.js?v=20261129d");
+    const { mountMap3d } = await import("./map3d/main.js?v=20261129e");
     window.__map3d = await mountMap3d(host, {
       fail, motion, root: document, panelHost: document.getElementById("panel"), vessel: q.get("vessel") || "", alertKey: q.get("alert") || "",
     });
+    try { sessionStorage.removeItem("m3d-retry"); } catch { /* storage blocked */ }
   } catch (err) {
     console.error(err);
-    host.innerHTML = '<div class="m3d-nogl" role="alert">This view could not start. <a href="classic.html">Open the classic map.</a><small class="m3d-err"></small></div>';
-    const detail = host.querySelector(".m3d-err");
-    detail.textContent = String((err && (err.message || err)) || "unknown error").slice(0, 300);
-    detail.style.cssText = "display:block;margin-top:10px;font:12px/1.4 'JetBrains Mono',monospace;opacity:.7";
+    // a request that failed once (deploy, flaky network) usually works on a second load: reload one time before giving up
+    let again = false;
+    try { again = !sessionStorage.getItem("m3d-retry"); if (again) sessionStorage.setItem("m3d-retry", "1"); } catch { /* storage blocked */ }
+    if (again) setTimeout(() => location.reload(), 1200);
+    else {
+      host.innerHTML = '<div class="m3d-nogl" role="alert">This view could not start. <a href="classic.html">Open the classic map.</a><small class="m3d-err"></small></div>';
+      const detail = host.querySelector(".m3d-err");
+      detail.textContent = String((err && (err.message || err)) || "unknown error").slice(0, 300);
+      detail.style.cssText = "display:block;margin-top:10px;font:12px/1.4 'JetBrains Mono',monospace;opacity:.7";
+    }
   }
 </script>
 </body>

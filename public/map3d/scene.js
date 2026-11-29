@@ -3,8 +3,8 @@
 // showStory(steps, index, t) is a pure function of its arguments; steps = null shows the radar fully revealed, no story visuals.
 import * as THREE from "three";
 import { OrbitControls } from "../vendor/OrbitControls.js";
-import { project, PLANE_W, unitsPerKm, haversineKm } from "./geo.js?v=20261129d";
-import { targetText, aisText } from "./data.js?v=20261129d";
+import { project, PLANE_W, unitsPerKm, haversineKm } from "./geo.js?v=20261129e";
+import { targetText, aisText } from "./data.js?v=20261129e";
 
 export const COLORS = { matched: 0x2fbf62, dark: 0xe5484d, suspect: 0xf08a24, spoofed: 0xf08a24, fixed: 0x8a5cd6, unchecked: 0x8aa0b8 };
 const ORANGE = 0xf08a24, ZONE = 0x7b3fc4, ZONE_EDGE = 0xa57be0;
@@ -161,7 +161,7 @@ const squareGeo = (s) => { const m = new THREE.PlaneGeometry(s, s); m.rotateX(-M
 const ll = ([lon, lat]) => project(lon, lat);
 const hhmm = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toISOString().slice(11, 16); };
 
-export function createScene(host, { ground = null, groundTexture = null, maskTexture = null, reducedMotion = false, failGl = false } = {}) {
+export function createScene(host, { ground = null, groundTexture = null, maskTexture = null, reducedMotion = false, failGl = false, onError = null } = {}) {
   if (failGl) throw new Error("WebGL disabled by ?fail=gl");
   let renderer;
   try {
@@ -858,16 +858,22 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     if (disposed) return;
     raf = requestAnimationFrame(frame);
     if (document.hidden) { last = now; return; }
-    const dt = Math.min(Math.max(now - last, 0), 250); last = now; if (!frozen) t += dt / 1000;
-    stepFlight(performance.now());
-    if (controls.update()) dirty = true;
-    clampPan();
-    frameCbs.forEach((f) => f(dt));
-    if (!reducedMotion) dirty = true;
-    if (dirty) render();
+    try {
+      const dt = Math.min(Math.max(now - last, 0), 250); last = now; if (!frozen) t += dt / 1000;
+      stepFlight(performance.now());
+      if (controls.update()) dirty = true;
+      clampPan();
+      frameCbs.forEach((f) => f(dt));
+      if (!reducedMotion) dirty = true;
+      if (dirty) render();
+    } catch (err) {       // a GL failure in the render loop: stop drawing and let the page fall back
+      disposed = true; cancelAnimationFrame(raf);
+      if (onError) onError(err); else throw err;
+    }
   }
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); if (onError) onError(new Error("WebGL context lost")); });
 
-  const ro = new ResizeObserver(() => { resize(); render(); });
+  const ro = new ResizeObserver(() => { try { resize(); render(); } catch (err) { if (onError) onError(err); } });
   ro.observe(host);
   resize();
   setPose(poseFor("overview"));
