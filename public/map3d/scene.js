@@ -1,9 +1,9 @@
 // three.js scene of the Varna coast: dark stylised ground, the radar footprint as a luminous sheet,
 // markers, HTML labels, camera. Scene convention: X east, Z south, Y up (see geo.js).
-// Task 5 fills showStory(); with steps = null the radar is fully revealed and no story visuals are drawn.
+// showStory(steps, index, t) is a pure function of its arguments; steps = null shows the radar fully revealed, no story visuals.
 import * as THREE from "three";
 import { OrbitControls } from "../vendor/OrbitControls.js";
-import { project, PLANE_W, RADAR_BOUNDS } from "./geo.js";
+import { project, PLANE_W, unitsPerKm, haversineKm } from "./geo.js";
 import { targetText, aisText } from "./data.js";
 
 export const COLORS = { matched: 0x2fbf62, dark: 0xe5484d, suspect: 0xf08a24, spoofed: 0xf08a24, fixed: 0x8a5cd6, unchecked: 0x8aa0b8 };
@@ -44,7 +44,7 @@ const GROUND_FRAG = `
 
 const RADAR_FRAG = `
   uniform sampler2D uMap; uniform sampler2D uMask; uniform float uHasMap; uniform float uHasMask;
-  uniform vec4 uGround; uniform vec2 uSize;
+  uniform vec4 uGround; uniform vec2 uSize; uniform float uReveal; uniform float uAsc;
   varying vec2 vUv; varying vec2 vW;
   const vec3 deep = vec3(0.012, 0.075, 0.105);
   const vec3 sea  = vec3(0.184, 0.780, 0.624);
@@ -52,20 +52,29 @@ const RADAR_FRAG = `
   void main(){
     float g = uHasMap > 0.5 ? dot(texture2D(uMap, vUv).rgb, vec3(0.333)) : 0.0;
     vec3 col = mix(deep, sea * 0.75, smoothstep(0.12, 0.8, g));
-    col = mix(col, foam, smoothstep(0.72, 1.0, g)) * 0.8;
+    col = mix(col, foam, smoothstep(0.72, 1.0, g)) * 0.92;
     float land = 0.0;
     if (uHasMask > 0.5) {
       vec2 gu = vec2((vW.x - uGround.x) / uGround.z, 1.0 - (vW.y - uGround.y) / uGround.w);
       land = texture2D(uMask, gu).r;
     }
-    float seaA = (1.0 - smoothstep(0.35, 0.65, land)) * (uHasMap > 0.5 ? 0.93 : 0.0);
+    // sweep: s runs 0..1 from the edge the satellite entered; the bright edge sits at uReveal
+    float sw = uAsc > 0.5 ? vUv.y : 1.0 - vUv.y;
+    float dd = uReveal * 1.02 - sw;
+    float rev = smoothstep(0.0, 0.004, dd);
+    float on = smoothstep(0.0, 0.02, uReveal) * (1.0 - smoothstep(0.96, 1.0, uReveal));
+    float line = (1.0 - smoothstep(0.0, 0.0022, abs(dd))) * on;
+    float trail = exp(-max(dd, 0.0) * 30.0) * rev * on;
+    col += vec3(0.10, 0.34, 0.30) * trail;
+    float seaA = (1.0 - smoothstep(0.35, 0.65, land)) * (uHasMap > 0.5 ? 0.93 : 0.0) * rev;
     vec2 ed = min(vUv, 1.0 - vUv) * uSize;
     float e = min(ed.x, ed.y);
     float frame = 1.0 - smoothstep(0.0, 0.0032, e);
     float soft  = 1.0 - smoothstep(0.0, 0.035, e);
     col += vec3(0.49, 0.78, 0.91) * soft * 0.10;
     vec3 outc = mix(col, vec3(0.62, 0.91, 0.82), frame);
-    float a = max(seaA, max(frame * 0.85, soft * 0.07));
+    outc = mix(outc, vec3(0.86, 1.0, 0.95), line);
+    float a = max(max(seaA, max(frame * 0.85, soft * 0.07)), line * 0.95);
     gl_FragColor = vec4(outc, a);
   }`;
 
@@ -161,6 +170,7 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     uniforms: {
       uMap: { value: null }, uHasMap: { value: 0 }, uMask: { value: maskTexture }, uHasMask: { value: maskTexture ? 1 : 0 },
       uGround: { value: new THREE.Vector4(gNW.x, gNW.z, gW, gD) }, uSize: { value: new THREE.Vector2(rW, rD) },
+      uReveal: { value: 1 }, uAsc: { value: 1 },
     },
     vertexShader: `varying vec2 vUv; varying vec2 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: RADAR_FRAG,
@@ -172,19 +182,22 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   // ---------- markers, rebuilt by setPass ----------
   const marks = new THREE.Group();
   scene.add(marks);
-  let items = [];                 // pickable things: { kind, item, id, pos, text[], label?, group }
+  const storyG = new THREE.Group();
+  scene.add(storyG);
+  let items = [];                 // pickable things: { kind, item, id, pos, text[], label?, group, vy, setLit? }
   const breathers = [];
   let counts = { targets: 0, ais: 0, platforms: 0 };
   let radarRef = null;
 
   // ---------- labels ----------
-  const labels = [];              // { el, pos: Vector3, dx, dy, always }
-  function addLabel(text, pos, cls, dx = 0, dy = -10, anchor = "-50%, -100%") {
+  const labels = [];              // { el, pos: Vector3, dx, dy, ax, ay, a, w, h, place }
+  function addLabel(text, pos, cls, dx = 0, dy = -10, ax = -0.5, ay = -1, into = labels) {
     const el = document.createElement("div");
-    el.className = "m3d-lbl " + cls; el.textContent = text;
+    el.className = "m3d-lbl " + cls; if (text != null) el.textContent = text;
     overlay.append(el);
-    const l = { el, pos, dx, dy, anchor };
-    labels.push(l); return l;
+    const l = { el, pos, dx, dy, ax, ay, a: 1, w: 0, h: 0, place: cls.startsWith("place") };
+    into.push(l); if (into !== labels) labels.push(l);
+    return l;
   }
   const hot = document.createElement("div");
   hot.className = "m3d-lbl hot"; hot.hidden = true; overlay.append(hot);
@@ -192,11 +205,17 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   card.className = "m3d-card"; card.hidden = true; overlay.append(card);
   let hover = null, selected = null;
 
+  const disposeTree = (o) => o.traverse((c) => { c.geometry?.dispose(); c.material?.dispose?.(); });
+  let sb = null;                  // story objects, built lazily by showStory for one steps array
+  const storyLabels = [];
+  function disposeStory() {
+    for (const o of [...storyG.children]) { storyG.remove(o); disposeTree(o); }
+    for (const l of storyLabels.splice(0)) { l.el.remove(); const i = labels.indexOf(l); if (i >= 0) labels.splice(i, 1); }
+    sb = null;
+  }
   const clearAll = () => {
-    for (const o of [...marks.children]) {
-      marks.remove(o);
-      o.traverse((c) => { c.geometry?.dispose(); c.material?.dispose?.(); });
-    }
+    for (const o of [...marks.children]) { marks.remove(o); disposeTree(o); }
+    disposeStory();
     labels.splice(0).forEach((l) => l.el.remove());
     items = []; breathers.length = 0; hover = selected = null; hot.hidden = true; card.hidden = true;
   };
@@ -204,32 +223,54 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   function addPlaces() {
     for (const p of ground?.places || []) {
       const q = project(p.lon, p.lat);
-      addLabel(p.name, new THREE.Vector3(q.x, 0, q.z), "place " + (p.kind || ""), 0, 0, "-50%, -50%");
+      addLabel(p.name, new THREE.Vector3(q.x, 0, q.z), "place " + (p.kind || ""), 0, 0, -0.5, -0.5);
     }
+  }
+
+  // fade a whole group: stores each material's own opacity once, then scales it
+  function fade(obj, k) {
+    obj.visible = k > 0.002;
+    obj.traverse((c) => {
+      const m = c.material; if (!m) return;
+      const u = m.uniforms && m.uniforms.uK;
+      if (m.userData.o0 === undefined) m.userData.o0 = u ? u.value : m.opacity;
+      if (u) u.value = m.userData.o0 * k; else m.opacity = m.userData.o0 * k;
+    });
   }
 
   function targetMarker(t) {
     const q = project(t.lon, t.lat);
-    const col = COLORS[t.class] ?? COLORS.unchecked;
     const sus = t.class === "suspect" || t.class === "spoofed";
     const fixed = t.class === "fixed";
-    const r = (0.0135 + 0.009 *Math.min(t.length_m || 100, 250) / 250) * (sus ? 1.45 : 1);
+    const r0 = 0.0135 + 0.009 * Math.min(t.length_m || 100, 250) / 250;
     const g = new THREE.Group();
     g.position.set(q.x, Y_MARK, q.z);
-    const body = new THREE.Group(); g.add(body);
-    body.add(flat(discGeo(r * 1.2, fixed ? 4 : 40), ABYSS, 0.6, 0, 4));
-    body.add(flat(fixed ? ringGeo(r * 0.7, r * 1.05, 4, Math.PI / 4) : ringGeo(r * 0.7, r, 48), col, 0.98, 0.0008, 5));
+    // one wrapper per look: a suspect target has a plain look (before the story names it) and a lit look
+    const look = (col, r, tall, wide, strength, glowRing) => {
+      const w = new THREE.Group(), body = new THREE.Group(); w.add(body);
+      body.add(flat(discGeo(r * 1.2, fixed ? 4 : 40), ABYSS, 0.6, 0, 4));
+      // thin dark outline on both edges of the ring (about a third of its stroke), under the coloured ring
+      const o = (fixed ? 0.35 : 0.3) * r * 0.35, ri = r * 0.7, ro = fixed ? r * 1.05 : r;
+      body.add(flat(fixed ? ringGeo(ri - o, ro + o, 4, Math.PI / 4) : ringGeo(ri - o, ro + o, 48), ABYSS, 0.85, 0.0004, 5));
+      body.add(flat(fixed ? ringGeo(ri, ro, 4, Math.PI / 4) : ringGeo(ri, ro, 48), col, 0.98, 0.0008, 6));
+      if (glowRing) {
+        body.add(flat(discGeo(r * 2.7), col, 0.16, -0.0008, 3));
+        body.add(flat(ringGeo(r * 1.55, r * 1.7, 56), col, 0.85, 0.0004, 5));
+      }
+      w.add(beam(col, tall, wide, strength));
+      breathers.push({ obj: body, phase: Math.random() * 6.28, amp: glowRing ? 0.05 : 0.035 });
+      g.add(w); return w;
+    };
+    const it = { kind: "target", item: t, id: t.id, pos: new THREE.Vector3(q.x, Y_MARK, q.z), text: targetText(t), group: g, r: r0, vy: 0.5 - q.z, lit: 1 };
     if (sus) {
-      body.add(flat(discGeo(r * 2.7), col, 0.16, -0.0008, 3));
-      body.add(flat(ringGeo(r * 1.55, r * 1.7, 56), col, 0.85, 0.0004, 5));
-    }
-    const h = sus ? 0.34 : fixed ? 0.09 : 0.05;
-    const b = beam(col, h, sus ? 0.011 : 0.006, sus ? 1.5 : fixed ? 0.8 : 0.55);
-    g.add(b);
+      const plain = look(COLORS.unchecked, r0, 0.05, 0.006, 0.55, false);
+      const lit = look(COLORS[t.class], r0 * 1.45, 0.34, 0.011, 1.5, true);
+      it.label = addLabel(t.id, new THREE.Vector3(q.x, Y_MARK, q.z), "id", 0, -2);
+      it.label.worldR = r0 * 1.45 * 1.75;          // sits just above the lit ring at any zoom
+      it.setLit = (k) => { it.lit = k; fade(lit, k); fade(plain, 1 - k); it.label.a = k; };
+      it.setLit(1);
+    } else look(COLORS[t.class] ?? COLORS.unchecked, r0, fixed ? 0.09 : 0.05, 0.006, fixed ? 0.8 : 0.55, false);
     marks.add(g);
-    breathers.push({ obj: body, phase: Math.random() * 6.28, amp: sus ? 0.05 : 0.035 });
-    const it = { kind: "target", item: t, id: t.id, pos: new THREE.Vector3(q.x, Y_MARK, q.z), text: targetText(t), group: g, r };
-    if (sus) it.label = addLabel(t.id, new THREE.Vector3(q.x, Y_MARK + h + 0.012, q.z), "id", 0, -2);
     items.push(it);
   }
 
@@ -242,11 +283,12 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
       g.add(flat(sq(0.0165), 0xffffff, 1, 0, 6));
       g.add(flat(sq(0.0108), MAGENTA, 1, 0.0006, 7));
     } else {
+      g.add(flat(discGeo(0.0075, 24), ABYSS, 0.85, -0.0004, 6));
       g.add(flat(discGeo(0.0063, 24), AIS_EDGE, 0.95, 0, 6));
       g.add(flat(discGeo(0.0042, 24), AIS_CYAN, 1, 0.0006, 7));
     }
     marks.add(g);
-    items.push({ kind: "ais", item: a, id: String(a.mmsi), name: a.name || String(a.mmsi), pos: new THREE.Vector3(q.x, Y_AIS, q.z), text: aisText(a), group: g });
+    items.push({ kind: "ais", item: a, id: String(a.mmsi), name: a.name || String(a.mmsi), pos: new THREE.Vector3(q.x, Y_AIS, q.z), text: aisText(a), group: g, vy: 0.5 - q.z });
   }
 
   function platformMarker(f) {
@@ -259,48 +301,63 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     g.add(flat(d(0.0105), COLORS.fixed, 1, 0, 6));
     g.add(flat(d(0.0062), 0xd9c8f5, 1, 0.0006, 7));
     marks.add(g);
-    const lbl = addLabel(name, new THREE.Vector3(q.x, Y_AIS, q.z), "platform", 14, 4, "0%, -50%");
-    items.push({ kind: "platform", item: f, id: name, pos: new THREE.Vector3(q.x, Y_AIS, q.z), text: [name, String(f.properties?.source || "")].filter(Boolean), group: g, label: lbl });
+    const lbl = addLabel(name, new THREE.Vector3(q.x, Y_AIS, q.z), "platform", -14, 0, -1, -0.5);
+    items.push({ kind: "platform", item: f, id: name, pos: new THREE.Vector3(q.x, Y_AIS, q.z), text: [name, String(f.properties?.source || "")].filter(Boolean), group: g, label: lbl, vy: 0.5 - q.z });
   }
 
   // ---------- camera ----------
   const FOV_T = Math.tan(rad(35) / 2);
-  const BAND_PX = 96;              // free band at the bottom for the story bar (Task 5)
-  let W = 1, H = 1, baseDist = 2.2;
-  const polar0 = rad(48);
+  let W = 1, H = 1;
+  const ins = { top: 90, bottom: 124, side: 24 };   // px kept free: legend, story bar, margins
+  const polar0 = rad(40);
   const poseOf = (target, dist, polar = polar0) => ({
     target: target.clone(), pos: new THREE.Vector3(target.x, target.y + dist * Math.cos(polar), target.z + dist * Math.sin(polar)),
   });
   function setPose(p) { controls.target.copy(p.target); camera.position.copy(p.pos); controls.update(); dirty = true; }
-  let flight = null, dirty = true;
+  let flight = null, dirty = true, userMoved = false, curSpec = "overview";
   const userCbs = [], pickCbs = [], frameCbs = [];
 
-  function fitDist(extentX, extentZ) {
-    const aspect = W / H, usable = Math.max(H - BAND_PX, 1) / H;
-    return Math.min(3.4, Math.max(0.3, Math.max(extentX / (2 * FOV_T * aspect), extentZ * 0.7 / (2 * FOV_T * usable)) * 1.12));
+  // Pose (north up) whose view of the points fits the free part of the canvas, centred in it.
+  const fitCam = new THREE.PerspectiveCamera(35, 1, 0.02, 30), fv = new THREE.Vector3();
+  function fitPose(pts, minDist = 0.3) {
+    fitCam.aspect = W / H; fitCam.updateProjectionMatrix();
+    const ux0 = 2 * ins.side / W - 1, ux1 = 2 * (W - ins.side) / W - 1, uy1 = 1 - 2 * ins.top / H, uy0 = 1 - 2 * (H - ins.bottom) / H;
+    let tx = (Math.min(...pts.map((p) => p.x)) + Math.max(...pts.map((p) => p.x))) / 2;
+    let tz = (Math.min(...pts.map((p) => p.z)) + Math.max(...pts.map((p) => p.z))) / 2, d = 1.6;
+    for (let i = 0; i < 40; i++) {
+      fitCam.position.set(tx, d * Math.cos(polar0), tz + d * Math.sin(polar0)); fitCam.lookAt(tx, 0, tz); fitCam.updateMatrixWorld();
+      let x0 = 9, x1 = -9, y0 = 9, y1 = -9;
+      for (const p of pts) { fv.set(p.x, 0, p.z).project(fitCam); x0 = Math.min(x0, fv.x); x1 = Math.max(x1, fv.x); y0 = Math.min(y0, fv.y); y1 = Math.max(y1, fv.y); }
+      const sc = Math.max((x1 - x0) / (ux1 - ux0), (y1 - y0) / (uy1 - uy0));
+      const cx = (x0 + x1) / 2 - (ux0 + ux1) / 2, cy = (y0 + y1) / 2 - (uy0 + uy1) / 2;
+      tx += cx * d * FOV_T * (W / H); tz -= cy * d * FOV_T / Math.sin(polar0);
+      d = Math.min(3.4, Math.max(minDist, d * (1 + (sc - 1) * 0.8)));
+    }
+    return poseOf(new THREE.Vector3(tx, 0, tz), d);
+  }
+  const FOOT = [[-PLANE_W / 2, -0.5], [PLANE_W / 2, -0.5], [PLANE_W / 2, 0.5], [-PLANE_W / 2, 0.5]].map(([x, z]) => ({ x: x * 1.015, z: z * 1.015 }));
+  const MIN_EXT = 0.31;
+  function poseFor(spec) {
+    if (!spec || spec === "overview" || spec.overview) return fitPose(FOOT, 1.2);
+    const pts = (spec.points || []).map(([lo, la]) => project(lo, la));
+    if (!pts.length) return fitPose(FOOT, 1.2);
+    const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+    const ex = Math.max(MIN_EXT, Math.max(...xs) - Math.min(...xs)), ez = Math.max(MIN_EXT, Math.max(...zs) - Math.min(...zs));
+    return fitPose([...pts, { x: cx - ex / 2, z: cz - ez / 2 }, { x: cx + ex / 2, z: cz + ez / 2 }], 0.3);
   }
   function resize() {
     W = Math.max(host.clientWidth, 1); H = Math.max(host.clientHeight, 1);
     renderer.setSize(W, H, false);
-    camera.aspect = W / H;
-    camera.setViewOffset(W, H, 0, BAND_PX / 2, W, H);        // lifts the picture so the bottom band stays free
-    camera.updateProjectionMatrix();
-    baseDist = Math.max(2.2, fitDist(PLANE_W * 1.1, 1.0));
-    dirty = true;
+    camera.aspect = W / H; camera.updateProjectionMatrix();
+    refit();
   }
+  function refit() { if (!userMoved && !flight) setPose(poseFor(curSpec)); dirty = true; }
 
-  function flyTo(spec) {
-    let pose;
-    if (!spec || spec === "overview") pose = poseOf(new THREE.Vector3(0, 0, 0), baseDist);
-    else {
-      const pts = (spec.points || []).map(([lo, la]) => project(lo, la));
-      if (!pts.length) return flyTo("overview");
-      const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z);
-      const c = new THREE.Vector3((Math.min(...xs) + Math.max(...xs)) / 2, 0, (Math.min(...zs) + Math.max(...zs)) / 2);
-      const ex = Math.max(...xs) - Math.min(...xs), ez = Math.max(...zs) - Math.min(...zs);
-      pose = poseOf(c, Math.min(3.4, Math.max(0.3, fitDist(Math.max(ex, 0.31) * 1.1, Math.max(ez, 0.31)))));
-    }
-    if (reducedMotion || (spec && spec.ms === 0)) { flight = null; setPose(pose); return; }
+  function flyTo(spec, o = {}) {
+    curSpec = spec || "overview"; userMoved = false;
+    const pose = poseFor(curSpec);
+    if (reducedMotion || o.cut || (spec && spec.ms === 0)) { flight = null; setPose(pose); return; }
     flight = { t0: performance.now(), ms: (spec && spec.ms) || 1200, fromP: camera.position.clone(), fromT: controls.target.clone(), to: pose };
   }
   function stepFlight(now) {
@@ -311,7 +368,7 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     controls.update(); dirty = true;
     if (k >= 1) flight = null;
   }
-  controls.addEventListener("start", () => { flight = null; userCbs.forEach((f) => f()); });
+  controls.addEventListener("start", () => { flight = null; userMoved = true; userCbs.forEach((f) => f()); });
   controls.addEventListener("change", () => { dirty = true; });
 
   const tmp = new THREE.Vector3();
@@ -330,10 +387,10 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   function pickAt(cx, cy) {
     let best = null, bd = 16 * 16;
     for (const it of items) {
+      if (!it.group.visible) continue;
       const s = screenOf(it.pos); if (s.behind) continue;
       const d = (s.x - cx) ** 2 + (s.y - cy) ** 2;
-      const slack = it.kind === "target" ? Math.max(0, 0) : 0;
-      if (d - slack < bd) { bd = d; best = it; }
+      if (d < bd) { bd = d; best = it; }
     }
     return best;
   }
@@ -365,28 +422,221 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
   const onKey = (e) => { if (e.key === "Escape" && selected) select(null); };
   window.addEventListener("keydown", onKey);
 
+  // ---------- story visuals ----------
+  const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+  const rng = (x, a, b) => Math.min(1, Math.max(0, (x - a) / (b - a)));
+  const utcHM = (iso) => { const d = new Date(iso); return isNaN(d) ? null : d.toISOString().slice(11, 16); };
+  let pulseOn = 0;
+
+  function ribbon(curve, width) {
+    const n = curve.length, pos = [], uv = [], idx = [], cum = [0];
+    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + curve[i].distanceTo(curve[i - 1]));
+    for (let i = 0; i < n; i++) {
+      const a = curve[Math.max(0, i - 1)], b = curve[Math.min(n - 1, i + 1)];
+      const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l * width / 2, nz = dx / l * width / 2;
+      pos.push(curve[i].x + nx, curve[i].y, curve[i].z + nz, curve[i].x - nx, curve[i].y, curve[i].z - nz);
+      uv.push(cum[i] / cum[n - 1], 0, cum[i] / cum[n - 1], 1);
+      if (i < n - 1) { const k = i * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    return { geo: g, len: cum[n - 1] };
+  }
+
+  function buildStoryObjs(steps) {
+    disposeStory();
+    const gapIdx = steps.findIndex((s) => s.kind === "ais_gap"), confIdx = steps.findIndex((s) => s.kind === "sar_gap_confirmation");
+    const gap = steps[gapIdx], conf = steps[confIdx], link = conf?.data?.link;
+    const fixLL = link?.from || gap?.focus || null;
+    sb = { steps, gapIdx, confIdx, gap, conf, link, fixLL, fix: null, arc: null, ring: null };
+    if (fixLL) {
+      const q = project(fixLL[0], fixLL[1]);
+      const fg = new THREE.Group(); fg.position.set(q.x, 0.02, q.z); fg.renderOrder = 9;
+      const R = 0.0125;
+      fg.add(flat(discGeo(R * 1.1, 40), ABYSS, 0.45, -0.0004, 8));
+      fg.add(flat(ringGeo(R * 0.58, R * 0.9, 56), 0xf08a24, 1, 0, 9));
+      fg.add(flat(ringGeo(R * 0.92, R * 1.04, 56), 0xffffff, 1, 0.0004, 10));
+      const pulses = [0, 1].map(() => { const m = flat(ringGeo(0.96, 1, 72), 0xf08a24, 0.5, -0.0006, 8); m.scale.setScalar(R); fg.add(m); return m; });
+      storyG.add(fg);
+      const pos = new THREE.Vector3(q.x, 0.02, q.z);
+      const lost = utcHM(gap?.data?.lostAt);
+      const lblLost = lost ? addLabel("signal lost " + lost + " UTC", pos, "story", 18, -8, 0, -1, storyLabels) : null;
+      let counter = null;
+      if (typeof gap?.data?.silentMin === "number") {
+        counter = addLabel(null, pos, "story counter", 18, 6, 0, 0, storyLabels);
+        const cap = document.createElement("span"), num = document.createElement("strong");
+        cap.className = "cap"; cap.textContent = "silent when the satellite passed"; num.className = "num";
+        counter.el.append(cap, num); counter.num = num; counter.min = gap.data.silentMin;
+      }
+      sb.fix = { g: fg, pulses, R, lblLost, counter, pos };
+    }
+    if (fixLL && link) {
+      const a = project(link.from[0], link.from[1]), b = project(link.to[0], link.to[1]);
+      const curve = [], N = 72, H0 = 0.075;
+      for (let i = 0; i <= N; i++) { const u = i / N; curve.push(new THREE.Vector3(a.x + (b.x - a.x) * u, 0.024 + H0 * 4 * u * (1 - u), a.z + (b.z - a.z) * u)); }
+      const rb = ribbon(curve, 0.0042);
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        uniforms: { uGrow: { value: 0 }, uLen: { value: rb.len }, uColor: { value: new THREE.Color(0xff9a35) } },
+        vertexShader: VERT_UV,
+        fragmentShader: `uniform float uGrow; uniform float uLen; uniform vec3 uColor; varying vec2 vUv;
+          void main(){
+            float u = vUv.x; if (u > uGrow) discard;
+            float dash = step(fract(u * uLen / 0.024), 0.62);
+            float edge = 1.0 - pow(abs(vUv.y - 0.5) * 2.0, 3.0);
+            float head = exp(-(uGrow - u) * uLen * 55.0);
+            gl_FragColor = vec4(mix(uColor, vec3(1.0, 0.93, 0.8), head * 0.7), (dash * 0.95 + head * 0.35) * edge);
+          }`,
+      });
+      const arc = new THREE.Mesh(rb.geo, mat); arc.renderOrder = 9; arc.frustumCulled = false; storyG.add(arc);
+      const mid = curve[Math.round(N * 0.5)];
+      const km = haversineKm(link.from, link.to);
+      const lblKm = addLabel(km.toFixed(1) + " km", new THREE.Vector3(mid.x, mid.y, mid.z), "story reach", 0, -8, -0.5, -1, storyLabels);
+      sb.arc = { mat, lblKm, km };
+      const reach = conf?.data?.reachKm;
+      if (typeof reach === "number") {
+        const Rw = reach * unitsPerKm(link.from[1]);
+        const rg = new THREE.Group(); rg.position.set(a.x, 0.009, a.z); rg.renderOrder = 2;
+        const wr = 0.0024 / Rw;
+        rg.add(flat(ringGeo(1 - wr, 1, 160), 0xf6d9b4, 0.62, 0, 3));
+        rg.add(flat(discGeo(1, 160), 0xf6d9b4, 0.05, -0.0004, 2));
+        storyG.add(rg);
+        // label on the ring where it lies inside the footprint, toward the north-east
+        // and clear of markers (the label is about 0.3 x 0.05 units at overview scale)
+        let ang = -0.35;
+        const free = (px, pz) => !items.some((it) => Math.abs(it.pos.x - px) < 0.2 && Math.abs(it.pos.z - pz) < 0.06);
+        for (const c of [-0.35, -0.5, -0.2, -0.7, -0.9, 0.2, -1.1, 0.4, -1.3]) {
+          const px = a.x + Rw * Math.cos(c), pz = a.z + Rw * Math.sin(c);
+          if (Math.abs(px) < PLANE_W / 2 - 0.16 && Math.abs(pz) < 0.5 - 0.06 && free(px, pz)) { ang = c; break; }
+        }
+        const lblRing = addLabel("could have travelled " + reach + " km", new THREE.Vector3(a.x + Rw * Math.cos(ang), 0.01, a.z + Rw * Math.sin(ang)), "story reach", 0, 0, -0.5, -0.5, storyLabels);
+        sb.ring = { g: rg, Rw, lblRing, wr };
+      }
+    }
+  }
+
+  // Pure function of (steps, index, t): every object's state is computed from these three alone.
+  function showStory(steps, index = 0, tt = 1) {
+    dirty = true;
+    if (!steps) {
+      if (sb) disposeStory();
+      radarMat.uniforms.uReveal.value = 1; pulseOn = 0;
+      for (const it of items) { fade(it.group, 1); if (it.label) it.label.a = 1; it.setLit?.(1); }
+      storyG.visible = false;
+      return;
+    }
+    if (!sb || sb.steps !== steps) buildStoryObjs(steps);
+    storyG.visible = true;
+    const asc = (steps[0]?.data?.orbit || "ascending") === "ascending";
+    radarMat.uniforms.uAsc.value = asc ? 1 : 0;
+    const rev = index > 0 ? 1 : ease(rng(tt, 0, 0.8));
+    radarMat.uniforms.uReveal.value = rev;
+    const pe = rev * 1.02;
+    const litId = sb.conf?.data?.targetId;
+    const phase = (idx, a, b) => (idx < 0 ? 0 : index > idx ? 1 : index === idx ? ease(rng(tt, a, b)) : 0);
+    const litK = phase(sb.confIdx, 0.2, 0.34);
+    for (const it of items) {
+      const sw = asc ? it.vy : 1 - it.vy;
+      const a = rev >= 1 ? 1 : ease(rng(pe - sw, 0, 0.05));
+      fade(it.group, a);
+      if (it.label && it.kind === "platform") it.label.a = a;
+      if (it.setLit) { const lk = it.id === litId ? litK : 1; it.setLit(lk); it.label.a = lk * a; }
+    }
+    const f = sb.fix;
+    pulseOn = 0;
+    if (f) {
+      const seen = (sb.gapIdx >= 0 && index >= sb.gapIdx) || (sb.confIdx >= 0 && index >= sb.confIdx);
+      const dk = sb.gapIdx >= 0 ? phase(sb.gapIdx, 0.2, 0.32) : seen ? 1 : 0;
+      fade(f.g, seen ? Math.max(dk, index > Math.max(sb.gapIdx, 0) ? 1 : 0) : 0);
+      if (f.lblLost) f.lblLost.a = seen ? phase(sb.gapIdx, 0.3, 0.42) : 0;
+      if (f.counter) {
+        f.counter.a = index === sb.gapIdx ? ease(rng(tt, 0.34, 0.44)) : 0;
+        const n = Math.round(f.counter.min * (1 - Math.pow(1 - rng(tt, 0.38, 0.86), 3)));
+        const txt = n + " min"; if (f.counter.num.textContent !== txt) { f.counter.num.textContent = txt; f.counter.w = 0; }
+      }
+      if (index === sb.gapIdx && !reducedMotion) pulseOn = dk;
+      for (const m of f.pulses) m.visible = !!pulseOn;
+    }
+    if (sb.arc) {
+      const g = phase(sb.confIdx, 0.3, 0.58);
+      sb.arc.mat.uniforms.uGrow.value = g; sb.arc.mat.visible = g > 0.001;
+      sb.arc.lblKm.a = phase(sb.confIdx, 0.54, 0.64);
+    }
+    const rg = sb.ring;
+    if (rg) {
+      const k = phase(sb.confIdx, 0.5, 0.9), kk = Math.max(k, 1e-4);
+      rg.g.visible = k > 0.001; rg.g.scale.set(kk * rg.Rw, 1, kk * rg.Rw);
+      rg.lblRing.a = phase(sb.confIdx, 0.84, 0.94);
+    }
+  }
+
   // ---------- drawing ----------
-  let t = 0;
+  let t = 0, frozen = false;
+  const rects = [], v2 = new THREE.Vector3();
+  const hit = (a, b, pad) => a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
   function placeLabels() {
-    const put = (el, pos, dx, dy, anchor) => {
-      const s = screenOf(pos);
-      const out = s.behind || s.x < -40 || s.y < -20 || s.x > W + 40 || s.y > H + 20;
-      el.style.visibility = out ? "hidden" : "visible";
-      if (!out) el.style.transform = `translate3d(${s.x + dx}px, ${s.y + dy}px, 0) translate(${anchor.split(", ").join(", ")}) rotate(0.02deg)`;   // sub-pixel, no whole-pixel snapping
-    };
-    for (const l of labels) put(l.el, l.pos, l.dx, l.dy, l.anchor);
+    const out = (s) => s.behind || s.x < -60 || s.y < -30 || s.x > W + 60 || s.y > H + 30;
+    const rectOf = (l, s, ox = 0, oy = 0) => ({ x0: s.x + l.dx + ox + l.ax * l.w, y0: s.y + l.dy + oy + l.ay * l.h, x1: s.x + l.dx + ox + (1 + l.ax) * l.w, y1: s.y + l.dy + oy + (1 + l.ay) * l.h });
+    const put = (l, s, ox, oy) => { l.el.style.transform = `translate3d(${s.x + l.dx + ox}px, ${s.y + l.dy + oy}px, 0) translate(${l.ax * 100}%, ${l.ay * 100}%) rotate(0.02deg)`; };
+    rects.length = 0;
     const shown = hover && hover !== selected ? hover : null;
+    // marker labels first: they win every collision
+    for (const l of labels) {
+      if (l.place) continue;
+      const s = screenOf(l.pos), vis = l.a > 0.01 && !out(s);
+      if (l.worldR && vis) { const e = screenOf(v2.copy(l.pos).setX(l.pos.x + l.worldR)); l.dy = -(Math.hypot(e.x - s.x, e.y - s.y) + 7); }
+      l.el.style.visibility = vis ? "visible" : "hidden";
+      if (!vis) continue;
+      if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+      l.el.style.opacity = l.a.toFixed(3);
+      put(l, s, 0, 0); rects.push(rectOf(l, s));
+    }
     hot.hidden = !shown;
-    if (shown) { hot.textContent = shown.kind === "ais" ? shown.name : shown.id; put(hot, shown.pos, 0, -14, "-50%, -100%"); }
+    if (shown) {
+      hot.textContent = shown.kind === "ais" ? shown.name : shown.id;
+      const s = screenOf(shown.pos), w = hot.offsetWidth, h = hot.offsetHeight;
+      hot.style.transform = `translate3d(${s.x}px, ${s.y - 14}px, 0) translate(-50%, -100%) rotate(0.02deg)`;
+      rects.push({ x0: s.x - w / 2, y0: s.y - 14 - h, x1: s.x + w / 2, y1: s.y - 14 });
+    }
+    // marker symbols
+    for (const it of items) {
+      if (!it.group.visible) continue;
+      const s = screenOf(it.pos); if (out(s)) continue;
+      const rr = it.kind === "target" ? 15 : 9;
+      rects.push({ x0: s.x - rr, y0: s.y - rr, x1: s.x + rr, y1: s.y + rr });
+    }
+    if (sb?.fix && sb.fix.g.visible) { const s = screenOf(sb.fix.pos); rects.push({ x0: s.x - 14, y0: s.y - 14, x1: s.x + 14, y1: s.y + 14 }); }
+    // place names step aside (below, above, sideways) or hide
+    const places = labels.filter((l) => l.place).sort((a, b) => (b.el.classList.contains("city") ? 1 : 0) - (a.el.classList.contains("city") ? 1 : 0));
+    const placed = [];
+    for (const l of places) {
+      const s = screenOf(l.pos);
+      if (out(s)) { l.el.style.visibility = "hidden"; continue; }
+      if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+      const cands = [[0, 0], [0, 16], [0, -16], [l.w / 2 + 20, 0], [-l.w / 2 - 20, 0], [0, 30], [0, -30]];
+      let pick = null;
+      for (const [ox, oy] of cands) {
+        const r = rectOf(l, s, ox, oy);
+        if (!rects.some((q) => hit(r, q, 5)) && !placed.some((q) => hit(r, q, 6)) && r.x0 > 4 && r.x1 < W - 4 && r.y0 > 4 && r.y1 < H - 4) { pick = [ox, oy, r]; break; }
+      }
+      if (!pick) { l.el.style.visibility = "hidden"; continue; }
+      l.el.style.visibility = "visible"; put(l, s, pick[0], pick[1]); placed.push(pick[2]);
+    }
     if (selected && !card.hidden) {
       const s = screenOf(selected.pos);
       const cw = card.offsetWidth || 220, ch = card.offsetHeight || 80;
-      const x = Math.min(Math.max(s.x + 18, 8), W - cw - 8), y = Math.min(Math.max(s.y - ch - 14, 8), H - ch - BAND_PX);
+      const x = Math.min(Math.max(s.x + 18, 8), W - cw - 8), y = Math.min(Math.max(s.y - ch - 14, 8), H - ch - ins.bottom);
       card.style.transform = `translate3d(${x}px, ${y}px, 0) rotate(0.02deg)`;
     }
   }
   function render() {
-    if (!reducedMotion) for (const b of breathers) b.obj.scale.setScalar(1 + b.amp * Math.sin(t * 1.1 + b.phase));
+    if (!reducedMotion && !frozen) for (const b of breathers) b.obj.scale.setScalar(1 + b.amp * Math.sin(t * 1.1 + b.phase));
+    if (pulseOn && sb?.fix) {
+      sb.fix.pulses.forEach((m, i) => {
+        const p = (t * 0.3 + i * 0.5) % 1;
+        m.scale.setScalar(sb.fix.R * (1.1 + p * 3.6)); m.material.opacity = 0.55 * Math.pow(1 - p, 1.6) * pulseOn;
+      });
+    }
     renderer.render(scene, camera);
     placeLabels();
     dirty = false;
@@ -397,7 +647,7 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     if (disposed) return;
     raf = requestAnimationFrame(frame);
     if (document.hidden) { last = now; return; }
-    const dt = Math.min(Math.max(now - last, 0), 250); last = now; t += dt / 1000;
+    const dt = Math.min(Math.max(now - last, 0), 250); last = now; if (!frozen) t += dt / 1000;
     stepFlight(performance.now());
     if (controls.update()) dirty = true;
     clampPan();
@@ -406,10 +656,10 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
     if (dirty) render();
   }
 
-  const ro = new ResizeObserver(() => { resize(); if (!flight) { /* keep user pose */ } render(); });
+  const ro = new ResizeObserver(() => { resize(); render(); });
   ro.observe(host);
   resize();
-  setPose(poseOf(new THREE.Vector3(0, 0, 0), baseDist));
+  setPose(poseFor("overview"));
   raf = requestAnimationFrame(frame);
 
   const api = {
@@ -423,14 +673,17 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
       for (const a of layers?.ais || []) aisMarker(a);
       for (const tg of layers?.targets || []) targetMarker(tg);
       counts = { targets: items.filter((i) => i.kind === "target").length, ais: items.filter((i) => i.kind === "ais").length, platforms: items.filter((i) => i.kind === "platform").length };
-      dirty = true; render();
+      showStory(null); render();
     },
-    showStory(steps /* , index, t */) { if (steps) return; radarMat.uniforms.uHasMap.value = radarRef ? 1 : 0; dirty = true; },
+    showStory,
     flyTo, resetView() { flyTo("overview"); },
+    setInsets(o) { Object.assign(ins, o); refit(); },
+    freeze(on) { frozen = !!on; },
     onPick(cb) { pickCbs.push(cb); }, onUserCamera(cb) { userCbs.push(cb); }, onFrame(cb) { frameCbs.push(cb); },
     render, get counts() { return counts; },
     markerScreen(id) { const it = items.find((i) => i.id === id); if (!it) return null; const s = screenOf(it.pos); return { x: s.x, y: s.y }; },
     labelScreen(text) { const l = labels.find((x) => x.el.textContent === text); if (!l) return null; const s = screenOf(l.pos); return { x: s.x + l.dx, y: s.y + l.dy, transform: l.el.style.transform }; },
+    pointScreen(lon, lat) { const q = project(lon, lat); return screenOf(new THREE.Vector3(q.x, 0, q.z)); },
     select(id) { select(items.find((i) => i.id === id) || null); render(); },
     camera, controls,
     dispose() {
@@ -440,6 +693,5 @@ export function createScene(host, { ground = null, groundTexture = null, maskTex
       renderer.dispose(); canvas.remove(); overlay.remove();
     },
   };
-  void RADAR_BOUNDS;
   return api;
 }
