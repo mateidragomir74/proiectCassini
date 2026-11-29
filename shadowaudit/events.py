@@ -36,6 +36,7 @@ POINTS = {
     "ais_gap": 25,
     "sar_gap_confirmation": 40,
     "ais_no_radar_return": 20,
+    "ais_position_contradicted": 30,
     "speed_inconsistency": 20,
     "loitering": 20,
     "position_jump": 20,
@@ -47,7 +48,7 @@ POINTS = {
     "correlated_vessel": 10,
 }
 
-VESSEL_TYPES = {"ais_gap", "sar_gap_confirmation", "ais_no_radar_return",
+VESSEL_TYPES = {"ais_gap", "sar_gap_confirmation", "ais_no_radar_return", "ais_position_contradicted",
                 "speed_inconsistency", "loitering", "position_jump"}
 AREA_TYPES = {"sar_dark_target", "sar_dark_target_uncovered"}
 

@@ -6,7 +6,7 @@ build_alerts      group events per subject, add context factors, score, explain
 Each event type counts once per alert (its points are not multiplied when it repeats); repeats are
 mentioned in the explanation. Context factors: near_infrastructure, correlated_vessel.
 
-GNSS interference: position_jump / speed_inconsistency events that fall inside an interference zone
+GNSS interference: position_jump / speed_inconsistency / ais_position_contradicted events that fall inside an interference zone
 (several vessels with the same anomaly in one place and time, see interference.py) are kept but marked
 detail["waived_by_zone"]; their factor stays in the alert with 0 points and says why.
 """
@@ -49,6 +49,7 @@ def radar_events(xref: dict, targets: dict[str, dict], scene: str, coverage: set
     common = dict(scene=scene, injected=injected, data_mode=data_mode)
     out = []
     explained = {s["target"] for s in xref["silent_suspects"]}
+    explained |= {n["contradicted_by"]["target"] for n in xref["no_radar_return"] if n.get("contradicted_by")}
 
     for tid in xref["dark_targets"]:
         if tid in explained:
@@ -76,6 +77,14 @@ def radar_events(xref: dict, targets: dict[str, dict], scene: str, coverage: set
             id=f"{scene}:ais_no_radar_return:{n['mmsi']}", type="ais_no_radar_return", time=when,
             lon=lon, lat=lat, mmsi=n["mmsi"], imo=n.get("imo"), name=n.get("name"),
             detail={"length_m": n.get("length_m"), "ais_method": n.get("ais_method")}, **common))
+        c = n.get("contradicted_by")
+        if c:
+            g = targets[c["target"]]
+            out.append(make_event(
+                id=f"{scene}:ais_position_contradicted:{n['mmsi']}", type="ais_position_contradicted", time=when,
+                lon=g["lon"], lat=g["lat"], mmsi=n["mmsi"], imo=n.get("imo"), name=n.get("name"),
+                target=c["target"], detail={k: c[k] for k in ("distance_km", "radar_length_m", "declared_length_m")}
+                | {"ais_lon": lon, "ais_lat": lat}, **common))
     return out
 
 
@@ -143,6 +152,10 @@ def _why_plain(typ: str, evs: list[dict]) -> str:
     elif typ == "ais_no_radar_return":
         text = (f"AIS places a {round(d.get('length_m') or 0)} m vessel in open water at image time "
                 f"but the radar shows nothing there")
+    elif typ == "ais_position_contradicted":
+        text = (f"radar target {e['target']}, {round(d['radar_length_m'])} m long and without AIS, lies "
+                f"{d['distance_km']} km from that AIS position: consistent with the declared "
+                f"{round(d['declared_length_m'])} m, so it is likely the real ship and the broadcast position false")
     elif typ == "speed_inconsistency":
         text = (f"moved at {d['implied_kn']} kn between two fixes {d['between_min']} min apart "
                 f"while reporting {d['reported_kn']} kn at {_hhmm(e['time'])}")

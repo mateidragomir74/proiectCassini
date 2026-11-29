@@ -172,3 +172,31 @@ def test_dark_target_explained_by_suspect_is_suppressed():
     # outside coverage the same target is the weak variant
     ev2 = radar_events(xref, targets, "s", cov, "REAL", False)
     assert ("sar_dark_target_uncovered", "T2") in {(e["type"], e["target"]) for e in ev2}
+
+
+def test_position_contradicted_moves_the_target_into_the_vessel_alert():
+    targets = {"T15": {"lon": 28.309, "lat": 43.202, "length_m": 230}, "T2": {"lon": 28.45, "lat": 43.25}}
+    xref = {"scene_time": "2026-11-11T04:13:22+00:00", "ais_source": "synthetic", "dark_targets": ["T15", "T2"],
+            "silent_suspects": [],
+            "no_radar_return": [{"mmsi": 777, "length_m": 228.0, "name": "SYNTH TANKER 77", "imo": "9007777",
+                                 "ais_method": "interp",
+                                 "contradicted_by": {"target": "T15", "distance_km": 13.6, "radar_length_m": 230,
+                                                     "declared_length_m": 228.0}}],
+            "ais_positions": [{"mmsi": 777, "true": [28.24, 43.09]}]}
+    cov = {cell_of(28.45, 43.25, 0.05), cell_of(28.309, 43.202, 0.05)}
+    ev = radar_events(xref, targets, "s", cov, "SYNTHETIC_AIS", True)
+    kinds = {(e["type"], e["target"]) for e in ev}
+    assert ("sar_dark_target", "T15") not in kinds and ("sar_dark_target", "T2") in kinds
+    pc = next(e for e in ev if e["type"] == "ais_position_contradicted")
+    assert pc["mmsi"] == 777 and pc["target"] == "T15" and (pc["lon"], pc["lat"]) == (28.309, 43.202)
+    platform = [{"properties": {"kind": "platform", "name": "GAS PLATFORM"}, "geometry": {"type": "Point", "coordinates": [28.19325, 43.04461]}}]
+    a = next(x for x in build_alerts(ev, platform) if x["mmsi"] == 777)
+    assert {f["type"]: f["points"] for f in a["factors"]} == {
+        "ais_position_contradicted": 30, "ais_no_radar_return": 20, "near_infrastructure": 15}
+    assert a["score"] == 65 and a["level"] == "high"
+    assert "230 m" in a["explanation"] and "13.6 km" in a["explanation"]
+
+
+def test_position_contradicted_is_waived_inside_a_jamming_zone():
+    from shadowaudit.interference import ZONE_TYPES
+    assert "ais_position_contradicted" in ZONE_TYPES

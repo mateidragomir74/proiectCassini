@@ -1,12 +1,14 @@
-/* ShadowAudit front end: static page, data from demo/*.json. */
+/* ShadowAudit front end: static page, data from demo/*.json plus the PocketBase "vessels" collection
+   (public read). If PocketBase cannot be reached the page shows the demo data only. */
 (function () {
   "use strict";
   var DEMO = "demo/";
-  var COLORS = { matched: "#2fbf62", dark: "#e5484d", suspect: "#f08a24", fixed: "#8a5cd6", unchecked: "#8aa0b8" };
+  var COLORS = { matched: "#2fbf62", dark: "#e5484d", suspect: "#f08a24", spoofed: "#f08a24", fixed: "#8a5cd6", unchecked: "#8aa0b8" };
   var CLASS_TEXT = {
     matched: "Matched to an AIS vessel",
     dark: "Dark: no AIS vessel for this radar return",
     suspect: "Dark, and a vessel whose AIS went silent could be this target",
+    spoofed: "Dark, and the size of a vessel whose AIS puts it elsewhere: likely that vessel's real position",
     fixed: "Fixed structure (platform or recurring return), not a vessel",
     unchecked: "Not cross-referenced (no AIS for this pass)"
   };
@@ -28,6 +30,26 @@
       return r.json();
     });
   }
+  /* ---------- PocketBase vessels (cases such as position spoofing) ---------- */
+  var PB = "https://cassini-db.andreidobrin.com";
+  var PB_FIELDS = "id,imo,mmsi,name,vessel_type,declared_length_m,synthetic,data_mode,risk_score,risk_tier,finding," +
+    "scene,acquired,ais_position,radar_position,explanation,signals,sar_evidence";
+  var pbReady = fetch(PB + "/api/collections/vessels/records?perPage=200&sort=-risk_score&fields=" + PB_FIELDS)
+    .then(function (r) { if (!r.ok) throw new Error("pb " + r.status); return r.json(); })
+    .then(function (d) { return (d.items || []).map(function (v) { v.source = "pb"; return v; }); })
+    .catch(function () { return []; });
+  function pbCasesFor(scene) {
+    return pbReady.then(function (list) { return list.filter(function (v) { return v.scene === scene; }); });
+  }
+  function pbAlert(v) {
+    return {
+      subject: "mmsi:" + v.mmsi, name: v.name, mmsi: v.mmsi, imo: v.imo, score: v.risk_score, level: v.risk_tier,
+      injected: !!v.synthetic, data_mode: v.data_mode,
+      lon: v.ais_position && v.ais_position.lon, lat: v.ais_position && v.ais_position.lat,
+      explanation: (v.signals || []).map(function (s) { return s.explanation + " (+" + s.weight + ")."; })
+    };
+  }
+
   function fmtTime(iso) {
     if (!iso) return "";
     var d = new Date(iso);
@@ -74,7 +96,8 @@
         box.appendChild(b);
       });
       box.appendChild(el("div", "legend-note",
-        "green = matched to AIS · red = dark · orange = dark + suspect vessel · cyan dot = AIS · magenta square = AIS, no radar return"));
+        "green = matched to AIS · red = dark · orange = dark + suspect vessel · cyan dot = AIS · magenta square = AIS, no radar return · " +
+        "orange hollow square = AIS position the radar contradicts (spoofing)"));
       return box;
     }
   });
@@ -98,20 +121,23 @@
   }
 
   /* ---------- passes ---------- */
-  function setBadge(p) {
+  function setBadge(p, nSpoof) {
     var b = document.getElementById("mode-badge");
     b.textContent = p.mode_label;
     b.className = "badge " + (p.ais_source === "synthetic" ? "sim" : p.ais_source === "recorded" ? "real" : "none");
     var c = p.counts || {};
     document.getElementById("pass-info").textContent =
       fmtTime(p.acquired) + " · " + (p.orbit || "") + " · " + (c.targets || 0) + " radar targets, " +
-      (c.dark || 0) + " dark, " + (c.suspect || 0) + " suspect";
+      Math.max(0, (c.dark || 0) - (nSpoof || 0)) + " dark, " + (c.suspect || 0) + " suspect" +
+      (nSpoof ? ", " + nSpoof + " spoofed position" : "");
   }
 
   function targetPopup(t) {
     var h = "<b>" + esc(t.id) + "</b><br>Length: " + esc(t.length_m) + " m<br>" + esc(CLASS_TEXT[t.class] || t.class);
     if (t.class === "suspect") {
       h += "<br>Vessel: <b>" + esc(t.name || t.mmsi) + "</b><br>Silent for " + esc(t.silent_min) + " min before the pass";
+    } else if (t.class === "spoofed" && t.pb) {
+      h += "<br>Likely real position of <b>" + esc(t.pb.name) + "</b> (declared " + esc(t.pb.declared_length_m) + " m)";
     } else if (t.class === "fixed" && t.why) {
       h += "<br>" + esc(t.why);
     } else if (t.class === "matched" && t.name) {
@@ -133,11 +159,23 @@
     fit();
     setTimeout(fit, 250);   // again once the layout has settled (first load sizes the map late)
     applyLayers();
-    return getJSON("passes/" + p.scene + "/layers.json").then(function (ly) {
+    return Promise.all([getJSON("passes/" + p.scene + "/layers.json"), pbCasesFor(p.scene)]).then(function (res) {
+      var ly = res[0], cases = res[1], nSpoof = 0;
       if (current !== p) return;
+      var alerts = (ly.alerts || []).slice();
+      cases.forEach(function (v) {
+        var tid = v.sar_evidence && v.sar_evidence.contradicted_by && v.sar_evidence.contradicted_by.target;
+        if (tid) {                      // the radar target is explained by this vessel: no separate card
+          alerts = alerts.filter(function (a) { return a.subject !== "target:" + p.scene + ":" + tid; });
+          (ly.targets || []).forEach(function (t) { if (t.id === tid) { t.class = "spoofed"; t.pb = v; nSpoof++; } });
+        }
+        alerts.push(pbAlert(v));
+      });
+      setBadge(p, nSpoof);
       drawLayers(ly);
+      drawSpoofs(cases);
       drawZones(ly.zones);
-      renderAlerts(ly.alerts || []);
+      renderAlerts(alerts);
       applyLayers();
     }).catch(function (e) {
       document.getElementById("tab-alerts").textContent = "Could not load pass data: " + e.message;
@@ -148,7 +186,7 @@
     (ly.targets || []).forEach(function (t) {
       var col = COLORS[t.class] || COLORS.unchecked;
       var m = L.circleMarker([t.lat, t.lon], {
-        radius: t.class === "matched" ? 7 : 9, color: col, weight: 3, fillColor: col, fillOpacity: 0.12
+        radius: t.class === "matched" ? 7 : t.class === "spoofed" ? 11 : 9, color: col, weight: 3, fillColor: col, fillOpacity: 0.12
       });
       m.bindPopup(targetPopup(t));
       m.bindTooltip(t.id);
@@ -172,6 +210,25 @@
       line.bindPopup("<b>" + esc(k.name || k.mmsi) + "</b><br>last AIS fix, " + esc(k.silent_min) + " min before the pass, to target " + esc(k.target));
       groups.links.addLayer(line);
       groups.links.addLayer(L.circleMarker([k.from[1], k.from[0]], { radius: 4, color: COLORS.suspect, weight: 2, fillColor: "#fff", fillOpacity: 1 }));
+    });
+  }
+
+  function drawSpoofs(cases) {
+    cases.forEach(function (v) {
+      var a = v.ais_position, r = v.radar_position;
+      if (!a) return;
+      var c = (v.sar_evidence && v.sar_evidence.contradicted_by) || {};
+      var claim = L.marker([a.lat, a.lon], { icon: L.divIcon({ className: "", html: '<div class="sq spoof"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }) });
+      claim.bindTooltip(esc(v.name) + ": AIS claims it is here", { direction: "top" });
+      claim.bindPopup("<b>" + esc(v.name) + "</b> (MMSI " + esc(v.mmsi) + ")<br>AIS position at the pass. The radar sees no ship here." +
+        "<br>Score " + esc(v.risk_score) + " (" + esc(v.risk_tier) + ")");
+      groups.links.addLayer(claim);
+      if (r) {
+        var line = L.polyline([[a.lat, a.lon], [r.lat, r.lon]], { color: COLORS.spoofed, weight: 2, dashArray: "2 6" });
+        line.bindPopup("<b>" + esc(v.name) + "</b><br>AIS position to radar target " + esc(c.target) + ", " + esc(c.distance_km) +
+          " km: a " + esc(c.radar_length_m) + " m ship without AIS, consistent with the declared " + esc(v.declared_length_m) + " m");
+        groups.links.addLayer(line);
+      }
     });
   }
 
@@ -240,6 +297,46 @@
     });
   }
 
+  function showPbVessel(v, box) {
+    box.textContent = "";
+    var head = el("div", "vessel-head");
+    head.appendChild(el("h3", null, v.name || vesselLabel(v)));
+    if (v.risk_tier) head.appendChild(el("div", "tier", v.risk_tier));
+    if (v.risk_score != null) head.appendChild(el("div", "big-score", v.risk_score));
+    box.appendChild(head);
+    box.appendChild(el("div", "empty", "IMO " + v.imo + " · MMSI " + v.mmsi + " · " + (v.vessel_type || "vessel") + ", declared " +
+      v.declared_length_m + " m" + (v.data_mode ? " · " + String(v.data_mode).replace(/_/g, " ") : "")));
+    if (v.finding === "ais_position_contradicted") {
+      box.appendChild(el("div", "cov interference", "Position spoofing suspected: the AIS track looks clean, but the radar contradicts the position it broadcasts."));
+    }
+    if ((v.signals || []).length) {
+      box.appendChild(el("div", "level", "Signal timeline"));
+      var ul = el("ul", "timeline");
+      v.signals.forEach(function (s) {
+        var li = el("li");
+        if (s.timestamp_utc) li.appendChild(el("time", null, fmtTime(s.timestamp_utc)));
+        li.appendChild(document.createTextNode(s.explanation + " (+" + s.weight + ")"));
+        ul.appendChild(li);
+      });
+      box.appendChild(ul);
+    }
+    var i = passes.findIndex(function (p) { return p.scene === v.scene; });
+    if (i >= 0) {
+      var b = el("button", "report-link", "Show on the " + fmtTime(passes[i].acquired) + " pass");
+      b.addEventListener("click", function () {
+        document.getElementById("pass-select").value = i;
+        loadPass(passes[i]).then(function () {
+          var a = v.ais_position, r = v.radar_position;
+          // after the pass's own delayed fit (250 ms), or it would undo this zoom
+          if (a && r) setTimeout(function () {
+            map.flyToBounds([[a.lat, a.lon], [r.lat, r.lon]], { padding: [80, 80], maxZoom: 12, duration: 1 });
+          }, 400);
+        });
+      });
+      box.appendChild(b);
+    }
+  }
+
   /* ---------- vessel lookup ---------- */
   var vessels = [];
   function vesselLabel(v) { return (v.name || "Unnamed") + " · IMO " + (v.imo || "?"); }
@@ -276,6 +373,7 @@
     if (li) li.classList.add("sel");
     var box = document.getElementById("vessel-detail");
     box.textContent = "Loading…";
+    if (v.source === "pb") { showPbVessel(v, box); return; }
     getJSON("vessels/" + v.imo + ".json").then(function (r) {
       box.textContent = "";
       var head = el("div", "vessel-head");
@@ -352,6 +450,11 @@
     document.getElementById("mode-badge").textContent = "DATA MISSING";
     document.getElementById("tab-alerts").textContent = "Could not load demo/passes.json: " + e.message;
   });
-  getJSON("vessels.json").then(function (v) { vessels = v; renderVesselList(""); }).catch(function () { renderVesselList(""); });
+  Promise.all([getJSON("vessels.json").catch(function () { return []; }), pbReady]).then(function (r) {
+    var known = {};
+    r[1].forEach(function (v) { known[v.imo] = true; });
+    vessels = r[1].concat(r[0].filter(function (v) { return !known[v.imo]; }));
+    renderVesselList("");
+  });
   loadInfra();
 })();

@@ -82,7 +82,7 @@ automatic). API rules on each collection decide who may list, view, create, upda
 | Rate limits per IP | 10 logins / 10 s, 20 anonymous creates / 5 s, 300 requests / 10 s → HTTP 429 above that; back off and retry |
 | Wrong passwords | 5 wrong passwords for one account from one IP within 15 min lock that account + IP for 15 min (429 even with the right password) |
 | Batch API (`/api/batch`) | off. For bulk loads, loop and stay under 300 requests / 10 s, or ask Andrei to enable it |
-| Collections today | `notes`: a demo (anyone reads, superusers write). `vessels`: vessels with findings (anyone reads, superusers write; definition in `schema/vessels.json`). Holds one synthetic case, SYNTH TANKER 77 (IMO 9007777): clean AIS, but on the 2026-11-11 pass the radar shows nothing where AIS puts it and an unidentified 230 m ship 13.6 km away (position spoofing). Make your own (below) |
+| Collections today | `notes`: a demo (anyone reads, superusers write). `vessels`: vessels with findings (anyone reads, superusers write; definition in `schema/vessels.json`). Holds one synthetic case, SYNTH TANKER 77 (IMO 9007777): clean AIS, but on the 2026-11-11 pass the radar shows nothing where AIS puts it and an unidentified 230 m ship 13.7 km away (rule `ais_position_contradicted`, score 65 high). The map (`public/app.js`) reads this collection and draws each case on its pass. Rebuild the record with `python -m shadowaudit.pb_spoof_case --upload`. Make your own (below) |
 
 `.env.local` at the repo root (copy `.env.example`):
 

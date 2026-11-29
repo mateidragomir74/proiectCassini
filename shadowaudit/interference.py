@@ -15,7 +15,7 @@ import numpy as np
 
 from .rules import _km
 
-ZONE_TYPES = ("position_jump", "speed_inconsistency")
+ZONE_TYPES = ("position_jump", "speed_inconsistency", "ais_position_contradicted")
 PAD_KM = 0.5            # a zone circle is the cluster's extent plus this margin
 
 

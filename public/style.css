@@ -76,6 +76,8 @@ body { display: flex; flex-direction: column; font: 14px/1.4 "Segoe UI", system-
 .leaflet-popup-content { font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: #12233a; }
 .leaflet-popup-content b { font-size: 14px; }
 .sq { width: 8px; height: 8px; background: var(--magenta); border: 1px solid #fff; }
+.sq.spoof { width: 14px; height: 14px; background: #fff; border: 3px solid #f08a24; box-sizing: border-box; }
+button.report-link { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 
 @media (max-width: 900px) {
   .panel { flex-basis: 300px; width: 300px; }

@@ -64,3 +64,38 @@ def test_match_dark_silent_and_no_return():
     assert sorted(res["dark_targets"]) == ["B", "C"]
     assert [(s["target"], s["mmsi"]) for s in res["silent_suspects"]] == [("B", 2)]
     assert [n["mmsi"] for n in res["no_radar_return"]] == [3]
+
+
+def _sized(tid, x, y, length):
+    t = _target(tid, x, y)
+    t["length_m"] = length
+    return t
+
+
+def test_no_return_contradicted_by_a_same_size_dark_target_nearby():
+    cx, cy = FWD(28.5, 43.1)
+    tracks = {3: _track(3, cx, cy, 11, 200, T0 - timedelta(hours=1), T0 + timedelta(minutes=30), length=228.0),
+              4: _track(4, cx + 40e3, cy, 11, 90, T0 - timedelta(hours=1), T0 + timedelta(minutes=30), length=190.0)}
+    targets = [_sized("NEAR", cx + 9e3, cy + 10e3, 230),     # 13.5 km, same size: the likely real ship
+               _sized("SMALL", cx - 5e3, cy, 60),             # close but far too small
+               _sized("FAR", cx + 40e3, cy + 22e3, 190)]      # same size as vessel 4 but 22 km away
+    res = cross_reference(targets, tracks, T0, "ascending", AREA, lambda x, y, m: True)
+    nr = {n["mmsi"]: n for n in res["no_radar_return"]}
+    c = nr[3]["contradicted_by"]
+    assert c["target"] == "NEAR" and c["radar_length_m"] == 230 and 13.0 <= c["distance_km"] <= 14.0
+    assert "contradicted_by" not in nr[4]                     # nothing within 20 km
+    assert res["position_contradictions"] == [{"mmsi": 3, **c}]
+
+
+def test_contradiction_never_claims_a_target_of_a_silent_suspect_or_twice():
+    cx, cy = FWD(28.5, 43.1)
+    tracks = {3: _track(3, cx, cy, 11, 90, T0 - timedelta(hours=1), T0 + timedelta(minutes=30), length=200.0),
+              5: _track(5, cx, cy - 2e3, 11, 90, T0 - timedelta(hours=1), T0 + timedelta(minutes=30), length=200.0),
+              2: _track(2, cx + 8e3, cy - 3e3, 10, 0, T0 - timedelta(hours=3), T0 - timedelta(minutes=60))}
+    targets = [_sized("B", cx + 8e3, cy, 200)]               # 8 km away: the silent vessel 2 explains it
+    res = cross_reference(targets, tracks, T0, "ascending", AREA, lambda x, y, m: True)
+    assert [s["target"] for s in res["silent_suspects"]] == ["B"]
+    assert res["position_contradictions"] == []
+    targets = [_sized("B", cx + 30e3, cy + 30e3, 60), _sized("C", cx + 6e3, cy - 1e3, 205)]
+    res = cross_reference(targets, {k: tracks[k] for k in (3, 5)}, T0, "ascending", AREA, lambda x, y, m: True)
+    assert len(res["position_contradictions"]) == 1          # one target, one vessel

@@ -14,6 +14,9 @@ What is left over:
                    dark target since; paired one-to-one with the nearest such target
   no return        a large vessel whose near-certain AIS position is in imaged open sea, where
                    the radar sees nothing (a possible false position report)
+  contradicted     a no-return vessel with a dark target of consistent size within reach: the
+                   likely real ship, so the broadcast position is likely false (spoofed). Paired one
+                   to one; a target a silent suspect already explains is never claimed
 """
 from __future__ import annotations
 
@@ -42,6 +45,9 @@ class MatchSettings:
     no_return_min_length_m: float = 80.0
     no_return_max_age_min: float = 5.0
     no_return_min_shore_m: float = 1000.0
+    spoof_max_km: float = 20.0          # a dark target this close to a no-return position can contradict it
+    spoof_len_tol_m: float = 40.0       # sizes are consistent within max(this, spoof_len_tol_frac * declared)
+    spoof_len_tol_frac: float = 0.25
 
 
 @dataclass
@@ -193,7 +199,31 @@ def cross_reference(targets: list[dict], tracks: dict, scene_time, orbit: str, a
             continue
         if in_imaged_sea is not None and not in_imaged_sea(p.x, p.y, s.no_return_min_shore_m):
             continue
-        no_return.append({"mmsi": p.mmsi, "length_m": v.length_m, "ais_method": p.method})
+        no_return.append({"mmsi": p.mmsi, "length_m": v.length_m, "ais_method": p.method, "_xy": (p.x, p.y)})
+
+    # Contradicted: a dark target of consistent size near a no-return position (likely the real ship)
+    contradictions = []
+    claimable = [i for i in dark_idx if targets[i]["id"] not in {sp["target"] for sp in suspects}
+                 and targets[i].get("length_m") is not None]
+    if no_return and claimable:
+        big = 1e12
+        cost = np.full((len(no_return), len(claimable)), big)
+        for r, n in enumerate(no_return):
+            tol = max(s.spoof_len_tol_m, s.spoof_len_tol_frac * n["length_m"])
+            for c, i in enumerate(claimable):
+                d = float(np.hypot(n["_xy"][0] - tx[i], n["_xy"][1] - ty[i]))
+                if d <= s.spoof_max_km * 1000 and abs(float(targets[i]["length_m"]) - n["length_m"]) <= tol:
+                    cost[r, c] = d
+        rows, cols = linear_sum_assignment(cost)
+        for r, c in zip(rows, cols):
+            if cost[r, c] < big:
+                i = claimable[c]
+                hit = {"target": targets[i]["id"], "distance_km": round(cost[r, c] / 1000, 1),
+                       "radar_length_m": targets[i]["length_m"], "declared_length_m": no_return[r]["length_m"]}
+                no_return[r]["contradicted_by"] = hit
+                contradictions.append({"mmsi": no_return[r]["mmsi"], **hit})
+    for n in no_return:
+        del n["_xy"]
 
     inv = Transformer.from_crs(area.epsg, 4326, always_xy=True).transform
 
@@ -210,6 +240,7 @@ def cross_reference(targets: list[dict], tracks: dict, scene_time, orbit: str, a
         "dark_targets": [targets[i]["id"] for i in dark_idx],
         "silent_suspects": suspects,
         "no_radar_return": no_return,
+        "position_contradictions": contradictions,
         "ais_positions": [{"mmsi": p.mmsi, "true": lonlat(p.x, p.y), "expected_on_radar": lonlat(px[i], py[i]),
                            "method": p.method} for i, p in enumerate(seen)],
     }
