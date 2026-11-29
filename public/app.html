@@ -4,11 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShadowAudit · maritime look-back from radar and AIS</title>
+<meta name="description" content="Sentinel-1 radar passes over Varna cross-checked with AIS: alerts and vessel look-back. Demo with simulated AIS.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%232fc79f' stroke-width='3'/%3E%3Cpath d='M10.5 16.5l4 4 7.5-8.5' fill='none' stroke='%232fc79f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-<link rel="stylesheet" href="style.css?v=20261129s">
+<link rel="stylesheet" href="style.css?v=20261129u">
 </head>
 <body>
+<h1 class="sr-only">ShadowAudit map</h1>
 <header class="topbar">
   <div class="brand"><a href="./">ShadowAudit</a><span>Sentinel-1 radar × AIS look-back</span></div>
   <label class="pass-pick">Pass
@@ -20,18 +23,18 @@
 
 <main class="layout">
   <aside class="panel">
-    <nav class="tabs" role="tablist">
-      <button class="tab active" data-tab="alerts" role="tab">Alerts <span id="alert-count" class="count"></span></button>
-      <button class="tab" data-tab="vessels" role="tab">Vessel lookup</button>
+    <nav class="tabs" role="tablist" aria-label="Panel">
+      <button class="tab active" id="tabbtn-alerts" data-tab="alerts" role="tab" aria-selected="true" aria-controls="tab-alerts">Alerts <span id="alert-count" class="count"></span></button>
+      <button class="tab" id="tabbtn-vessels" data-tab="vessels" role="tab" aria-selected="false" aria-controls="tab-vessels" tabindex="-1">Vessel lookup</button>
     </nav>
-    <section id="tab-alerts" class="tab-body active"></section>
-    <section id="tab-vessels" class="tab-body">
+    <section id="tab-alerts" class="tab-body active" role="tabpanel" aria-labelledby="tabbtn-alerts"></section>
+    <section id="tab-vessels" class="tab-body" role="tabpanel" aria-labelledby="tabbtn-vessels">
       <input id="imo-search" type="search" placeholder="Search IMO or vessel name" autocomplete="off">
       <ul id="vessel-list" class="vessel-list"></ul>
       <div id="vessel-detail"></div>
     </section>
   </aside>
-  <div id="map" aria-label="Map"></div>
+  <div id="map" role="region" aria-label="Map"></div>
 </main>
 
 <footer class="footer">
@@ -41,6 +44,6 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
         integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-<script src="app.js?v=20261129t"></script>
+<script src="app.js?v=20261129u"></script>
 </body>
 </html>

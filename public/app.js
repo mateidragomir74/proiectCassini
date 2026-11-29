@@ -94,6 +94,7 @@
         dot.style.background = p[2];
         b.appendChild(dot);
         b.appendChild(document.createTextNode(p[1]));
+        b.setAttribute("aria-pressed", "true");
         b.addEventListener("click", function () { pillState[p[0]] = !pillState[p[0]]; applyLayers(); });
         pillButtons[p[0]] = b;
         box.appendChild(b);
@@ -107,7 +108,7 @@
   new Pills().addTo(map);
 
   function applyLayers() {
-    Object.keys(pillButtons).forEach(function (k) { pillButtons[k].classList.toggle("off", !pillState[k]); });
+    Object.keys(pillButtons).forEach(function (k) { pillButtons[k].classList.toggle("off", !pillState[k]); pillButtons[k].setAttribute("aria-pressed", pillState[k] ? "true" : "false"); });
     function set(layer, on) {
       if (!layer) return;
       if (on && !map.hasLayer(layer)) map.addLayer(layer);
@@ -192,7 +193,7 @@
         radius: t.class === "matched" ? 7 : t.class === "spoofed" ? 11 : 9, color: col, weight: 3, fillColor: col, fillOpacity: 0.12
       });
       m.bindPopup(targetPopup(t));
-      m.bindTooltip(t.id);
+      m.bindTooltip(esc(t.id));
       groups.targets.addLayer(m);
     });
     (ly.ais || []).forEach(function (a) {
@@ -279,15 +280,16 @@
     alerts.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); }).forEach(function (a) {
       var level = a.level || "low";
       var card = el("div", "card " + level);
-      var head = el("div", "card-head");
-      head.appendChild(el("div", "card-name", a.name || (a.subject ? String(a.subject).replace(/^target:[^:]*:/, "Unidentified target ") : "Unknown")));
-      head.appendChild(el("div", "level", level));
-      head.appendChild(el("div", "score", a.score));
+      var head = el("button", "card-head");
+      head.type = "button";
+      head.appendChild(el("span", "card-name", a.name || (a.subject ? String(a.subject).replace(/^target:[^:]*:/, "Unidentified target ") : "Unknown")));
+      head.appendChild(el("span", "level", level));
+      head.appendChild(el("span", "score", a.score));
       card.appendChild(head);
       if (a.injected) card.appendChild(el("span", "tag", a.data_mode === "SYNTHETIC_AIS" ? "SYNTHETIC" : "INJECTED"));
       var ul = el("ul");
       var lines = Array.isArray(a.explanation) ? a.explanation
-        : String(a.explanation || "").split(/(?<=\.)\s+(?=[A-Z])/).filter(Boolean);
+        : String(a.explanation || "").replace(/\.\s+(?=[A-Z])/g, ".\u0001").split("\u0001").filter(Boolean);
       lines.forEach(function (s) { ul.appendChild(el("li", null, s)); });
       card.appendChild(ul);
       card.addEventListener("click", function () {
@@ -355,11 +357,14 @@
     if (!rows.length) { ul.appendChild(el("li", null, "No match.")); return; }
     rows.forEach(function (v) {
       var li = el("li");
-      li.appendChild(el("span", null, v.name || "Unnamed"));
+      var btn = el("button", "vessel-btn");
+      btn.type = "button";
+      btn.appendChild(el("span", null, v.name || "Unnamed"));
       var sc = pick(v, ["risk_score", "score"]);
       var right = (sc != null ? "score " + sc + " · " : "") + "IMO " + (v.imo || "?");
-      li.appendChild(el("small", null, right));
-      li.addEventListener("click", function () { selectVessel(v, li); });
+      btn.appendChild(el("small", null, right));
+      li.appendChild(btn);
+      btn.addEventListener("click", function () { selectVessel(v, li); });
       ul.appendChild(li);
     });
   }
@@ -400,8 +405,11 @@
 
       var gc = r.gnss_interference_context;
       if (gc && gc.transited_jamming_zone) {
+        var np = gc.false_positive_penalties_waived || 0;
+        var ns = (pick(r, ["timeline", "signals", "events"]) || []).filter(function (s) { return s && s.waived; }).length;
         box.appendChild(el("div", "cov interference", "GNSS interference: position anomalies of this vessel fell inside a jamming zone, " +
-          gc.false_positive_penalties_waived + " false-positive penalt" + (gc.false_positive_penalties_waived === 1 ? "y" : "ies") + " waived."));
+          np + " penalt" + (np === 1 ? "y" : "ies") + " waived" +
+          (ns ? ", covering " + ns + " signal" + (ns === 1 ? "" : "s") + " struck through below" : "") + "."));
       }
 
       var tl = pick(r, ["timeline", "signals", "events"]) || [];
@@ -430,12 +438,26 @@
   }
 
   /* ---------- wiring ---------- */
-  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (b) {
-    b.addEventListener("click", function () {
-      Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (x) { x.classList.toggle("active", x === b); });
-      Array.prototype.forEach.call(document.querySelectorAll(".tab-body"), function (x) { x.classList.toggle("active", x.id === "tab-" + b.dataset.tab); });
+  var tabBtns = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+  function activateTab(b, focus) {
+    tabBtns.forEach(function (x) {
+      x.classList.toggle("active", x === b);
+      x.setAttribute("aria-selected", x === b ? "true" : "false");
+      x.tabIndex = x === b ? 0 : -1;
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".tab-body"), function (x) { x.classList.toggle("active", x.id === "tab-" + b.dataset.tab); });
+    if (focus) b.focus();
+  }
+  tabBtns.forEach(function (b, i) {
+    b.addEventListener("click", function () { activateTab(b, false); });
+    b.addEventListener("keydown", function (e) {
+      var n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabBtns.length - 1 : null;
+      if (n == null) return;
+      e.preventDefault();
+      activateTab(tabBtns[(n + tabBtns.length) % tabBtns.length], true);
     });
   });
+  if (window.ResizeObserver) new ResizeObserver(function () { map.invalidateSize(); }).observe(document.getElementById("map"));
   document.getElementById("imo-search").addEventListener("input", function (e) { renderVesselList(e.target.value); });
 
   getJSON("passes.json").then(function (list) {
